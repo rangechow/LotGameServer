@@ -1,12 +1,10 @@
-import * as net from 'net';
 import { loadConfig, z } from '../../../packages/config/src';
 import { initLogger, createLogger } from '../../../packages/logger/src';
 import {
-  Header, MsgType, createHeader,
-  encodeFrame, FrameDecoder,
+  MsgType, createHeader,
   encodeProto, decodeProto,
-  MessageDispatcher,
 } from '../../../packages/protocol/src';
+import { TcpServer } from '../../../packages/network/src';
 
 // --- Config ---
 const configSchema = z.object({
@@ -27,24 +25,31 @@ const logger = createLogger('lobby', config.lobby.logLevel);
 // --- Online client management ---
 const onlineClients = new Set<bigint>();
 
-// --- Gateway connection ---
-let gatewaySocket: net.Socket | null = null;
+// --- TCP Server ---
+const server = new TcpServer({ port: config.lobby.tcpPort, logger });
 
-function sendToGateway(frame: Buffer): void {
-  if (gatewaySocket && !gatewaySocket.destroyed) {
-    gatewaySocket.write(frame);
-  } else {
-    logger.warn('Cannot send to gateway, no connection');
+// Convenience: push to a client via the first connected peer (Gateway)
+let currentPeerId: string | null = null;
+
+server.onConnect((peerId) => {
+  currentPeerId = peerId;
+});
+
+server.onDisconnect((peerId) => {
+  if (currentPeerId === peerId) {
+    currentPeerId = null;
   }
-}
-
-function sendFrameToGateway(header: Header, payload: Buffer): void {
-  sendToGateway(encodeFrame(header, payload));
-}
+  onlineClients.clear();
+});
 
 export function pushTo(logicId: bigint, text: string): void {
+  if (!currentPeerId) {
+    logger.warn('Cannot push, no gateway connected');
+    return;
+  }
   const payload = encodeProto('TextResponse', { text });
-  sendFrameToGateway(
+  server.sendFrame(
+    currentPeerId,
     createHeader({ msgType: MsgType.TEXT_RESPONSE, bodyLen: payload.length, logicId }),
     payload,
   );
@@ -56,23 +61,22 @@ export function broadcast(text: string): void {
   }
 }
 
-// --- Dispatcher for Gateway -> Lobby messages ---
-const dispatcher = new MessageDispatcher(logger, sendToGateway);
+// --- Register handlers ---
 
 // Handle CLIENT_CONNECTED
-dispatcher.register(MsgType.CLIENT_CONNECTED, (header) => {
+server.register(MsgType.CLIENT_CONNECTED, (header) => {
   onlineClients.add(header.logicId);
   logger.info(`Client online: logicId=${header.logicId} (total: ${onlineClients.size})`);
 });
 
 // Handle CLIENT_DISCONNECTED
-dispatcher.register(MsgType.CLIENT_DISCONNECTED, (header) => {
+server.register(MsgType.CLIENT_DISCONNECTED, (header) => {
   onlineClients.delete(header.logicId);
   logger.info(`Client offline: logicId=${header.logicId} (total: ${onlineClients.size})`);
 });
 
 // Handle TEXT_REQUEST
-dispatcher.register(MsgType.TEXT_REQUEST, (header, payload, ctx) => {
+server.register(MsgType.TEXT_REQUEST, (header, payload, ctx) => {
   const msg = decodeProto<{ text: string }>('TextRequest', payload);
   logger.info(`Request from logicId=${header.logicId}: ${msg.text}`);
 
@@ -81,38 +85,6 @@ dispatcher.register(MsgType.TEXT_REQUEST, (header, payload, ctx) => {
   ctx.reply(MsgType.TEXT_RESPONSE, responsePayload);
 });
 
-// --- TCP server ---
-const server = net.createServer((socket) => {
-  logger.info(`Gateway connected from ${socket.remoteAddress}:${socket.remotePort}`);
-  gatewaySocket = socket;
-
-  const decoder = new FrameDecoder(
-    (header, payload) => dispatcher.dispatch(header, payload),
-    (err) => {
-      logger.error(`Frame decode error: ${err.message}`);
-      socket.destroy();
-    },
-  );
-
-  socket.on('data', (chunk: Buffer) => {
-    decoder.feed(chunk);
-  });
-
-  socket.on('close', () => {
-    logger.warn('Gateway disconnected');
-    if (gatewaySocket === socket) {
-      gatewaySocket = null;
-    }
-    onlineClients.clear();
-  });
-
-  socket.on('error', (err) => {
-    logger.error(`Socket error: ${err.message}`);
-  });
-});
-
-server.listen(config.lobby.tcpPort, () => {
-  logger.info(`TCP server listening on port ${config.lobby.tcpPort}`);
-});
-
+// --- Start ---
+server.start();
 logger.info('Lobby service starting...');
