@@ -1,0 +1,14 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(ls:*)",
+      "Bash(openspec new change:*)",
+      "Bash(openspec status:*)",
+      "Bash(openspec instructions:*)",
+      "Bash(npm install)",
+      "Bash(npm install:*)",
+      "Bash(node -e:*)",
+      "Bash(kill:*)"
+    ]
+  }
+}
