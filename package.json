@@ -1,0 +1,21 @@
+{
+  "name": "easy-server",
+  "version": "0.1.0",
+  "description": "Easy Server - TypeScript + Node.js monorepo for server development",
+  "private": true,
+  "scripts": {
+    "build": "tsc",
+    "clean": "rm -rf dist",
+    "start:gateway": "npx ts-node --project tsconfig.json services/gateway/src/index.ts",
+    "start:lobby": "npx ts-node --project tsconfig.json services/lobby/src/index.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/ws": "^8.18.1",
+    "ts-node": "^10.9.2",
+    "typescript": "^5.7.0"
+  },
+  "dependencies": {
+    "ws": "^8.19.0"
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "gateway": {
+    "wsPort": 8080
+  },
+  "lobby": {
+    "tcpHost": "127.0.0.1",
+    "tcpPort": 9001
+  }
+}
