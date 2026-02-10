@@ -1,9 +1,16 @@
 {
   "gateway": {
-    "wsPort": 8080
+    "wsPort": 9001,
+    "logLevel": "debug"
   },
   "lobby": {
     "tcpHost": "127.0.0.1",
-    "tcpPort": 9001
+    "tcpPort": 9101,
+    "logLevel": "debug"
+  },
+  "logsvr": {
+    "udpPort": 9200,
+    "logLevel": "debug",
+    "logDir": "logs"
   }
 }

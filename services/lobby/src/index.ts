@@ -1,8 +1,22 @@
 import * as net from 'net';
 import { encode, FrameDecoder, serialize, deserialize, ServiceMessage } from '../../../packages/tcp-codec/src';
-import { loadConfig } from '../../../utils/config';
+import { loadConfig, z } from '../../../packages/config/src';
+import { initLogger, createLogger } from '../../../packages/logger/src';
 
-const config = loadConfig();
+const configSchema = z.object({
+  lobby: z.object({
+    tcpHost: z.string().optional(),
+    tcpPort: z.number().int().min(1).max(65535),
+    logLevel: z.enum(['debug', 'info', 'warn', 'error']).default('debug'),
+  }),
+  logsvr: z.object({
+    udpPort: z.number().int().min(1).max(65535),
+  }),
+});
+
+const config = loadConfig(configSchema);
+initLogger({ udpPort: config.logsvr.udpPort });
+const logger = createLogger('lobby', config.lobby.logLevel);
 
 // --- Online client management ---
 const onlineClients = new Set<string>();
@@ -14,7 +28,7 @@ function sendToGateway(msg: ServiceMessage): void {
   if (gatewaySocket && !gatewaySocket.destroyed) {
     gatewaySocket.write(encode(serialize(msg)));
   } else {
-    console.warn(`[lobby] Cannot send to gateway, no connection`);
+    logger.warn(`Cannot send to gateway, no connection`);
   }
 }
 
@@ -30,18 +44,18 @@ export function broadcast(data: string): void {
 
 // --- Message dispatcher ---
 function handleRequest(msg: ServiceMessage): void {
-  // Echo handler: respond with the same data
-  console.log(`[lobby] Request from ${msg.connId}: ${msg.data}`);
-  sendToGateway({ connId: msg.connId, type: 'response', data: msg.data });
+  logger.info(`Request from ${msg.connId}: ${msg.data}`);
+  const responseData = msg.data === 'hello' ? 'world' : msg.data;
+  sendToGateway({ connId: msg.connId, type: 'response', data: responseData });
 }
 
 function handleSystem(msg: ServiceMessage): void {
   if (msg.data === 'connected') {
     onlineClients.add(msg.connId);
-    console.log(`[lobby] Client online: ${msg.connId} (total: ${onlineClients.size})`);
+    logger.info(`Client online: ${msg.connId} (total: ${onlineClients.size})`);
   } else if (msg.data === 'disconnected') {
     onlineClients.delete(msg.connId);
-    console.log(`[lobby] Client offline: ${msg.connId} (total: ${onlineClients.size})`);
+    logger.info(`Client offline: ${msg.connId} (total: ${onlineClients.size})`);
   }
 }
 
@@ -57,17 +71,17 @@ function dispatch(payload: string): void {
       handleSystem(msg);
       break;
     default:
-      console.warn(`[lobby] Unknown message type: ${msg.type}`);
+      logger.warn(`Unknown message type: ${msg.type}`);
   }
 }
 
 // --- TCP server ---
 const server = net.createServer((socket) => {
-  console.log(`[lobby] Gateway connected from ${socket.remoteAddress}:${socket.remotePort}`);
+  logger.info(`Gateway connected from ${socket.remoteAddress}:${socket.remotePort}`);
   gatewaySocket = socket;
 
   const decoder = new FrameDecoder(dispatch, (err) => {
-    console.error(`[lobby] Frame decode error: ${err.message}`);
+    logger.error(`Frame decode error: ${err.message}`);
     socket.destroy();
   });
 
@@ -76,7 +90,7 @@ const server = net.createServer((socket) => {
   });
 
   socket.on('close', () => {
-    console.warn('[lobby] Gateway disconnected');
+    logger.warn('Gateway disconnected');
     if (gatewaySocket === socket) {
       gatewaySocket = null;
     }
@@ -84,12 +98,12 @@ const server = net.createServer((socket) => {
   });
 
   socket.on('error', (err) => {
-    console.error(`[lobby] Socket error: ${err.message}`);
+    logger.error(`Socket error: ${err.message}`);
   });
 });
 
 server.listen(config.lobby.tcpPort, () => {
-  console.log(`[lobby] TCP server listening on port ${config.lobby.tcpPort}`);
+  logger.info(`TCP server listening on port ${config.lobby.tcpPort}`);
 });
 
-console.log('[lobby] Lobby service starting...');
+logger.info('Lobby service starting...');

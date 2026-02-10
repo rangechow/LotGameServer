@@ -7,7 +7,8 @@
     "build": "tsc",
     "clean": "rm -rf dist",
     "start:gateway": "npx ts-node --project tsconfig.json services/gateway/src/index.ts",
-    "start:lobby": "npx ts-node --project tsconfig.json services/lobby/src/index.ts"
+    "start:lobby": "npx ts-node --project tsconfig.json services/lobby/src/index.ts",
+    "start:logsvr": "npx ts-node --project tsconfig.json services/logsvr/src/index.ts"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
@@ -16,6 +17,7 @@
     "typescript": "^5.7.0"
   },
   "dependencies": {
-    "ws": "^8.19.0"
+    "ws": "^8.19.0",
+    "zod": "^4.3.6"
   }
 }

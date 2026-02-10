@@ -8,7 +8,22 @@
       "Bash(npm install)",
       "Bash(npm install:*)",
       "Bash(node -e:*)",
-      "Bash(kill:*)"
+      "Bash(kill:*)",
+      "Bash(chmod:*)",
+      "Bash(/Users/zhouyuan/Develop/easy-server/scripts/build.sh:*)",
+      "Bash(/Users/zhouyuan/Develop/easy-server/scripts/deploy-local.sh:*)",
+      "Bash(npx ts-node:*)",
+      "Bash(/Users/zhouyuan/Develop/easy-server/scripts/stop-local.sh:*)",
+      "Bash(lsof:*)",
+      "Bash(xargs:*)",
+      "Bash(npx openspec new change:*)",
+      "Bash(npx openspec status:*)",
+      "Bash(npx openspec instructions proposal:*)",
+      "Bash(npx openspec:*)",
+      "Bash(npx tsc:*)",
+      "Bash(scripts/stop-local.sh:*)",
+      "Bash(scripts/deploy-local.sh:*)",
+      "Bash(python3:*)"
     ]
   }
 }
