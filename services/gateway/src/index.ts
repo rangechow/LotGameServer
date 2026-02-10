@@ -1,10 +1,15 @@
 import * as net from 'net';
-import * as crypto from 'crypto';
 import { WebSocketServer, WebSocket } from 'ws';
-import { encode, FrameDecoder, serialize, deserialize, ServiceMessage } from '../../../packages/tcp-codec/src';
 import { loadConfig, z } from '../../../packages/config/src';
 import { initLogger, createLogger, runWithTrace } from '../../../packages/logger/src';
+import {
+  Header, MsgType, createHeader,
+  encodeFrame, FrameDecoder,
+  encodeProto, decodeProto, encodeEmpty,
+  MessageDispatcher,
+} from '../../../packages/protocol/src';
 
+// --- Config ---
 const configSchema = z.object({
   gateway: z.object({
     wsPort: z.number().int().min(1).max(65535),
@@ -24,49 +29,62 @@ initLogger({ udpPort: config.logsvr.udpPort });
 const logger = createLogger('gateway', config.gateway.logLevel);
 
 // --- Client connection management ---
-const clients = new Map<string, WebSocket>();
+let nextLogicId = 1n;
+const clientsByLogicId = new Map<bigint, WebSocket>();
+const logicIdByWs = new Map<WebSocket, bigint>();
+
+function allocLogicId(): bigint {
+  return nextLogicId++;
+}
 
 // --- TCP connection to Lobby ---
 let lobbySocket: net.Socket | null = null;
 let reconnectDelay = 1000;
 const MAX_RECONNECT_DELAY = 30000;
-let decoder: FrameDecoder;
 
-function sendToLobby(msg: ServiceMessage): void {
+function sendToLobby(frame: Buffer): void {
   if (lobbySocket && !lobbySocket.destroyed) {
-    lobbySocket.write(encode(serialize(msg)));
+    lobbySocket.write(frame);
   } else {
-    logger.warn(`Cannot send to lobby, TCP not connected. connId=${msg.connId}`);
+    logger.warn('Cannot send to lobby, TCP not connected');
   }
 }
 
-function handleLobbyMessage(payload: string): void {
-  const msg = deserialize(payload);
-  if (!msg) return;
-
-  if (msg.type === 'response' || msg.type === 'push') {
-    const ws = clients.get(msg.connId);
-    if (ws && ws.readyState === WebSocket.OPEN) {
-      ws.send(msg.data);
-    } else {
-      logger.warn(`connId ${msg.connId} not found, dropping ${msg.type} message`);
-    }
-  }
+function sendFrameToLobby(header: Header, payload: Buffer): void {
+  sendToLobby(encodeFrame(header, payload));
 }
 
+// --- Dispatcher for Lobby -> Gateway messages ---
+const dispatcher = new MessageDispatcher(logger, sendToLobby);
+
+// Handle TextResponse from Lobby
+dispatcher.register(MsgType.TEXT_RESPONSE, (header, payload) => {
+  const ws = clientsByLogicId.get(header.logicId);
+  if (ws && ws.readyState === WebSocket.OPEN) {
+    const msg = decodeProto<{ text: string }>('TextResponse', payload);
+    ws.send(msg.text);
+  } else {
+    logger.warn(`logicId ${header.logicId} not found, dropping response`);
+  }
+});
+
+// --- TCP connection ---
 function connectToLobby(): void {
   const { tcpHost, tcpPort } = config.lobby;
   logger.info(`Connecting to lobby at ${tcpHost}:${tcpPort}...`);
 
   lobbySocket = net.createConnection({ host: tcpHost, port: tcpPort });
 
-  decoder = new FrameDecoder(handleLobbyMessage, (err) => {
-    logger.error(`Frame decode error: ${err.message}`);
-    lobbySocket?.destroy();
-  });
+  const decoder = new FrameDecoder(
+    (header, payload) => dispatcher.dispatch(header, payload),
+    (err) => {
+      logger.error(`Frame decode error: ${err.message}`);
+      lobbySocket?.destroy();
+    },
+  );
 
   lobbySocket.on('connect', () => {
-    logger.info(`Connected to lobby`);
+    logger.info('Connected to lobby');
     reconnectDelay = 1000;
   });
 
@@ -96,29 +114,46 @@ wss.on('listening', () => {
 });
 
 wss.on('connection', (ws: WebSocket) => {
-  const connId = crypto.randomUUID();
-  clients.set(connId, ws);
-  logger.info(`Client connected: ${connId}`);
+  const logicId = allocLogicId();
+  clientsByLogicId.set(logicId, ws);
+  logicIdByWs.set(ws, logicId);
+  logger.info(`Client connected: logicId=${logicId}`);
 
-  sendToLobby({ connId, type: 'system', data: 'connected' });
+  // Notify Lobby: client connected
+  const connPayload = encodeEmpty();
+  sendFrameToLobby(
+    createHeader({ msgType: MsgType.CLIENT_CONNECTED, bodyLen: connPayload.length, logicId }),
+    connPayload,
+  );
 
   ws.on('message', (raw: Buffer | string) => {
-    const data = typeof raw === 'string' ? raw : raw.toString('utf-8');
-    const traceId = crypto.randomUUID().substring(0, 8);
-    runWithTrace(traceId, 'gw-recv', () => {
-      logger.debug(`Received from ${connId}: ${data}`);
-      sendToLobby({ connId, type: 'request', data });
+    const text = typeof raw === 'string' ? raw : raw.toString('utf-8');
+    const traceId = BigInt(Math.floor(Math.random() * Number.MAX_SAFE_INTEGER));
+
+    runWithTrace(traceId.toString(16), 'gw-recv', () => {
+      logger.debug(`Received from logicId=${logicId}: ${text}`);
+      const payload = encodeProto('TextRequest', { text });
+      sendFrameToLobby(
+        createHeader({ msgType: MsgType.TEXT_REQUEST, bodyLen: payload.length, logicId, traceId }),
+        payload,
+      );
     });
   });
 
   ws.on('close', () => {
-    clients.delete(connId);
-    logger.info(`Client disconnected: ${connId}`);
-    sendToLobby({ connId, type: 'system', data: 'disconnected' });
+    clientsByLogicId.delete(logicId);
+    logicIdByWs.delete(ws);
+    logger.info(`Client disconnected: logicId=${logicId}`);
+
+    const discPayload = encodeEmpty();
+    sendFrameToLobby(
+      createHeader({ msgType: MsgType.CLIENT_DISCONNECTED, bodyLen: discPayload.length, logicId }),
+      discPayload,
+    );
   });
 
   ws.on('error', (err) => {
-    logger.error(`WebSocket error for ${connId}: ${err.message}`);
+    logger.error(`WebSocket error for logicId=${logicId}: ${err.message}`);
   });
 });
 

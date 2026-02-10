@@ -1,0 +1,52 @@
+// --- Protocol constants ---
+export const MAGIC = 0xEB17;
+export const VERSION = 1;
+export const HEADER_SIZE = 38;
+export const MAX_BODY_SIZE = 16 * 1024 * 1024; // 16MB
+
+// --- Header interface ---
+export interface Header {
+  magic: number;
+  version: number;
+  flags: number;
+  msgType: number;
+  msgId: number;
+  bodyLen: number;
+  logicId: bigint;
+  traceId: bigint;
+  spanId: bigint;
+}
+
+// --- System message types (0x0000 - 0x00FF) ---
+export const MsgType = {
+  // System
+  CLIENT_CONNECTED: 0x0001,
+  CLIENT_DISCONNECTED: 0x0002,
+  HEARTBEAT: 0x0010,
+
+  // Framework (0x0100 - 0x0FFF)
+  TEXT_REQUEST: 0x0100,
+  TEXT_RESPONSE: 0x0101,
+} as const;
+
+export type MsgTypeValue = (typeof MsgType)[keyof typeof MsgType];
+
+// --- Flags ---
+export const Flags = {
+  NONE: 0x00,
+  COMPRESSED: 0x01,
+} as const;
+
+// --- Helper to create a default header ---
+export function createHeader(partial: Partial<Header> & { msgType: number; bodyLen: number }): Header {
+  return {
+    magic: MAGIC,
+    version: VERSION,
+    flags: Flags.NONE,
+    msgId: 0,
+    logicId: 0n,
+    traceId: 0n,
+    spanId: 0n,
+    ...partial,
+  };
+}

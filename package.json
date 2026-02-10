@@ -17,6 +17,7 @@
     "typescript": "^5.7.0"
   },
   "dependencies": {
+    "protobufjs": "^8.0.0",
     "ws": "^8.19.0",
     "zod": "^4.3.6"
   }

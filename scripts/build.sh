@@ -12,4 +12,8 @@ rm -rf dist
 echo "[build] Compiling TypeScript..."
 npx tsc
 
+echo "[build] Copying proto files..."
+mkdir -p dist/packages/protocol/proto
+cp packages/protocol/proto/*.proto dist/packages/protocol/proto/
+
 echo "[build] Done. Output in dist/"

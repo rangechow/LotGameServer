@@ -1,0 +1,22 @@
+// Types and constants
+export { Header, MsgType, MsgTypeValue, Flags, MAGIC, VERSION, HEADER_SIZE, MAX_BODY_SIZE, createHeader } from './types';
+
+// Header encode/decode
+export { encodeHeader, decodeHeader, HeaderError } from './header';
+
+// Frame encode/decode
+export { encodeFrame, FrameDecoder } from './frame';
+export type { FrameCallback, FrameErrorCallback } from './frame';
+
+// Protobuf
+export { encodeProto, decodeProto, encodeEmpty } from './proto';
+
+// Handler
+export { createHandlerContext } from './handler';
+export type { HandlerContext, MessageHandler, SendFrameFn } from './handler';
+
+// Dispatcher
+export { MessageDispatcher } from './dispatcher';
+
+// Requester
+export { MessageRequester } from './requester';

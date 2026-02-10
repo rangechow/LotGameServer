@@ -1,0 +1,18 @@
+syntax = "proto3";
+
+package easymsg;
+
+// System messages (0x0001, 0x0002)
+message ClientEvent {
+  // No fields needed - logicId is in the header
+  // This message exists as a typed payload marker
+}
+
+// Business messages (0x0100 TextRequest, 0x0101 TextResponse)
+message TextRequest {
+  string text = 1;
+}
+
+message TextResponse {
+  string text = 1;
+}

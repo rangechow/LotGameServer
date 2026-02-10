@@ -23,7 +23,8 @@
       "Bash(npx tsc:*)",
       "Bash(scripts/stop-local.sh:*)",
       "Bash(scripts/deploy-local.sh:*)",
-      "Bash(python3:*)"
+      "Bash(python3:*)",
+      "Bash(openspec:*)"
     ]
   }
 }
