@@ -24,7 +24,9 @@
       "Bash(scripts/stop-local.sh:*)",
       "Bash(scripts/deploy-local.sh:*)",
       "Bash(python3:*)",
-      "Bash(openspec:*)"
+      "Bash(openspec:*)",
+      "Bash(npm test)",
+      "Bash(npx vitest run:*)"
     ]
   }
 }

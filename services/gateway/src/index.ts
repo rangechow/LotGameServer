@@ -6,6 +6,7 @@ import {
   encodeProto, decodeProto, encodeEmpty,
 } from '../../../packages/protocol/src';
 import { TcpClient } from '../../../packages/network/src';
+import { Lifecycle } from '../../../packages/lifecycle/src';
 
 // --- Config ---
 const configSchema = z.object({
@@ -107,3 +108,15 @@ wss.on('connection', (ws: WebSocket) => {
 // --- Start ---
 lobbyClient.connect();
 logger.info('Gateway service starting...');
+
+// --- Lifecycle ---
+const lifecycle = new Lifecycle({ logger });
+lifecycle.onShutdown('logger', () => logger.close());
+lifecycle.onShutdown('lobby-client', () => lobbyClient.disconnect());
+lifecycle.onShutdown('websocket', () => {
+  return new Promise<void>((resolve) => {
+    wss.clients.forEach((ws) => ws.close(1001, 'server shutting down'));
+    wss.close(() => resolve());
+  });
+});
+lifecycle.install();

@@ -20,16 +20,24 @@ LogSvr MUST 根据自身配置的日志级别对收到的日志进行二次过�
 - **WHEN** LogSvr 配置级别为 `warn`，收到 `ERROR` 级别日志
 - **THEN** SHALL 将该日志写入当前日志文件
 
-### Requirement: LogSvr 按日期轮转日志文件
-LogSvr MUST 按日期将日志写入不同文件，文件名格式为 `app-YYYY-MM-DD.log`。
+### Requirement: LogSvr 日志文件按服务名和小时分文件
+LogSvr MUST 根据消息中的 processName 字段，将不同服务的日志写入各自的文件，文件名包含小时粒度。
 
-#### Scenario: 写入当日日志文件
-- **WHEN** LogSvr 在 2025-01-15 收到日志
-- **THEN** SHALL 将日志追加写入 `logs/app-2025-01-15.log`
+#### Scenario: 按服务名分文件
+- **WHEN** LogSvr 收到 processName 为 `gateway` 的日志消息
+- **THEN** SHALL 写入 `gateway-{YYYYMMDDHH}.log` 文件
 
-#### Scenario: 跨日期切换文件
-- **WHEN** 日期从 2025-01-15 变为 2025-01-16
-- **THEN** SHALL 关闭旧文件句柄，创建并写入 `logs/app-2025-01-16.log`
+#### Scenario: 小时轮转
+- **WHEN** 当前小时变更（如从 22 点到 23 点）
+- **THEN** SHALL 关闭旧小时的 WriteStream，创建新小时的文件
+
+#### Scenario: 多服务并发写入
+- **WHEN** 同时收到来自 gateway、lobby、logsvr 的日志消息
+- **THEN** SHALL 分别写入各自的 `{processName}-{YYYYMMDDHH}.log` 文件
+
+#### Scenario: 无法解析 processName
+- **WHEN** 收到格式不符的消息（少于 3 个 pipe 分隔字段）
+- **THEN** SHALL 使用 `unknown` 作为 processName
 
 ### Requirement: LogSvr 日志文件目录
 LogSvr MUST 将日志文件写入配置指定的目录，目录不存在时自动创建。

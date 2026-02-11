@@ -5,6 +5,7 @@ import {
   encodeProto, decodeProto,
 } from '../../../packages/protocol/src';
 import { TcpServer } from '../../../packages/network/src';
+import { Lifecycle } from '../../../packages/lifecycle/src';
 
 // --- Config ---
 const configSchema = z.object({
@@ -88,3 +89,12 @@ server.register(MsgType.TEXT_REQUEST, (header, payload, ctx) => {
 // --- Start ---
 server.start();
 logger.info('Lobby service starting...');
+
+// --- Lifecycle ---
+const lifecycle = new Lifecycle({ logger });
+lifecycle.onShutdown('logger', () => logger.close());
+lifecycle.onShutdown('tcp-server', () => {
+  server.stop();
+  onlineClients.clear();
+});
+lifecycle.install();

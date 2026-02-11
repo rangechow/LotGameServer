@@ -6,6 +6,7 @@
   "scripts": {
     "build": "tsc",
     "clean": "rm -rf dist",
+    "test": "vitest run",
     "start:gateway": "npx ts-node --project tsconfig.json services/gateway/src/index.ts",
     "start:lobby": "npx ts-node --project tsconfig.json services/lobby/src/index.ts",
     "start:logsvr": "npx ts-node --project tsconfig.json services/logsvr/src/index.ts"
@@ -14,7 +15,8 @@
     "@types/node": "^22.0.0",
     "@types/ws": "^8.18.1",
     "ts-node": "^10.9.2",
-    "typescript": "^5.7.0"
+    "typescript": "^5.7.0",
+    "vitest": "^4.0.18"
   },
   "dependencies": {
     "protobufjs": "^8.0.0",
