@@ -12,8 +12,12 @@ rm -rf dist
 echo "[build] Compiling TypeScript..."
 npx tsc
 
-echo "[build] Copying proto files..."
-mkdir -p dist/packages/protocol/proto
-cp packages/protocol/proto/*.proto dist/packages/protocol/proto/
+echo "[build] Copying proto files from game-shared..."
+mkdir -p dist/packages/protocol/proto/apps/netdemo/client-server
+if [ -f "../game-shared/packages/game-protocol/proto/apps/netdemo/client-server/messages.proto" ]; then
+    cp "../game-shared/packages/game-protocol/proto/apps/netdemo/client-server/messages.proto" dist/packages/protocol/proto/apps/netdemo/client-server/
+else
+    echo "[build] Warning: Proto file not found in game-shared, skipping copy"
+fi
 
 echo "[build] Done. Output in dist/"

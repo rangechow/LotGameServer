@@ -4,10 +4,12 @@ import { initLogger, createLogger, runWithTrace } from '../../../packages/logger
 import {
   MsgType, createHeader,
   encodeProto, decodeProto, encodeEmpty,
-  decodeWsFrame, encodeWsFrame, WsMsgType,
+  decodeWsFrame,
 } from '../../../packages/protocol/src';
 import { TcpClient } from '../../../packages/network/src';
 import { Lifecycle } from '../../../packages/lifecycle/src';
+import { initializeProtocolRegistry, createMsg, send as sendWs } from '@rangechow/game-protocol';
+import { WsMsgType } from '@rangechow/game-protocol/src/msg-types';
 
 // --- Config ---
 const configSchema = z.object({
@@ -55,11 +57,12 @@ lobbyClient.register(MsgType.TEXT_RESPONSE, (header, payload) => {
   }
 });
 
-// Handle ClickCoordinateResponse from Lobby → encode as shared WS frame → send binary to client
+// Handle ClickCoordinateResponse from Lobby → create message and encode using new API → send binary to client
 lobbyClient.register(MsgType.CLICK_COORDINATE_RESPONSE, (header, payload) => {
   const ws = clientsByLogicId.get(header.logicId);
   if (ws && ws.readyState === WebSocket.OPEN) {
-    const wsFrame = encodeWsFrame(WsMsgType.CLICK_COORDINATE_RESP, payload);
+    const response = decodeProto<{ ret: number }>('ClickCoordinateResponse', payload);
+    const wsFrame = sendWs(createMsg('ClickCoordinateResponse', response));
     ws.send(wsFrame);
   } else {
     logger.warn(`logicId ${header.logicId} not found, dropping click response`);
@@ -142,6 +145,11 @@ wss.on('connection', (ws: WebSocket) => {
 });
 
 // --- Start ---
+// Initialize protocol registry for WS messages
+initializeProtocolRegistry({
+  protoPath: '../../../game-shared/packages/game-protocol/proto/apps/netdemo/client-server/messages.proto',
+});
+
 lobbyClient.connect();
 logger.info('Gateway service starting...');
 
