@@ -27,6 +27,10 @@ export const MsgType = {
   // Framework (0x0100 - 0x0FFF)
   TEXT_REQUEST: 0x0100,
   TEXT_RESPONSE: 0x0101,
+
+  // Binary business messages (0x0200 - 0x02FF)
+  CLICK_COORDINATE_REQUEST: 0x0200,
+  CLICK_COORDINATE_RESPONSE: 0x0201,
 } as const;
 
 export type MsgTypeValue = (typeof MsgType)[keyof typeof MsgType];

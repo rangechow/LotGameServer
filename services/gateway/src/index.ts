@@ -4,6 +4,7 @@ import { initLogger, createLogger, runWithTrace } from '../../../packages/logger
 import {
   MsgType, createHeader,
   encodeProto, decodeProto, encodeEmpty,
+  decodeWsFrame, encodeWsFrame, WsMsgType,
 } from '../../../packages/protocol/src';
 import { TcpClient } from '../../../packages/network/src';
 import { Lifecycle } from '../../../packages/lifecycle/src';
@@ -54,6 +55,17 @@ lobbyClient.register(MsgType.TEXT_RESPONSE, (header, payload) => {
   }
 });
 
+// Handle ClickCoordinateResponse from Lobby → encode as shared WS frame → send binary to client
+lobbyClient.register(MsgType.CLICK_COORDINATE_RESPONSE, (header, payload) => {
+  const ws = clientsByLogicId.get(header.logicId);
+  if (ws && ws.readyState === WebSocket.OPEN) {
+    const wsFrame = encodeWsFrame(WsMsgType.CLICK_COORDINATE_RESP, payload);
+    ws.send(wsFrame);
+  } else {
+    logger.warn(`logicId ${header.logicId} not found, dropping click response`);
+  }
+});
+
 // --- WebSocket server ---
 const wss = new WebSocketServer({ port: config.gateway.wsPort });
 
@@ -74,18 +86,41 @@ wss.on('connection', (ws: WebSocket) => {
     connPayload,
   );
 
-  ws.on('message', (raw: Buffer | string) => {
-    const text = typeof raw === 'string' ? raw : raw.toString('utf-8');
+  ws.on('message', (raw: Buffer | string, isBinary: boolean) => {
     const traceId = BigInt(Math.floor(Math.random() * Number.MAX_SAFE_INTEGER));
 
-    runWithTrace(traceId.toString(16), 'gw-recv', () => {
-      logger.debug(`Received from logicId=${logicId}: ${text}`);
-      const payload = encodeProto('TextRequest', { text });
-      lobbyClient.sendFrame(
-        createHeader({ msgType: MsgType.TEXT_REQUEST, bodyLen: payload.length, logicId, traceId }),
-        payload,
-      );
-    });
+    if (isBinary && Buffer.isBuffer(raw)) {
+      // Binary message: decode shared WS frame
+      runWithTrace(traceId.toString(16), 'gw-recv-bin', () => {
+        try {
+          const frame = decodeWsFrame(raw);
+          logger.debug(`Binary frame from logicId=${logicId}: msgType=0x${frame.msgType.toString(16)}, bodyLen=${frame.body.length}`);
+
+          if (frame.msgType === WsMsgType.CLICK_COORDINATE_REQ) {
+            // Forward proto payload to Lobby as CLICK_COORDINATE_REQUEST
+            lobbyClient.sendFrame(
+              createHeader({ msgType: MsgType.CLICK_COORDINATE_REQUEST, bodyLen: frame.body.length, logicId, traceId }),
+              frame.body,
+            );
+          } else {
+            logger.warn(`Unknown WS binary msgType: 0x${frame.msgType.toString(16)}`);
+          }
+        } catch (err) {
+          logger.error(`Failed to decode WS frame from logicId=${logicId}: ${(err as Error).message}`);
+        }
+      });
+    } else {
+      // Text message: original TextRequest logic
+      const text = typeof raw === 'string' ? raw : raw.toString('utf-8');
+      runWithTrace(traceId.toString(16), 'gw-recv', () => {
+        logger.debug(`Received from logicId=${logicId}: ${text}`);
+        const payload = encodeProto('TextRequest', { text });
+        lobbyClient.sendFrame(
+          createHeader({ msgType: MsgType.TEXT_REQUEST, bodyLen: payload.length, logicId, traceId }),
+          payload,
+        );
+      });
+    }
   });
 
   ws.on('close', () => {

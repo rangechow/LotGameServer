@@ -86,6 +86,15 @@ server.register(MsgType.TEXT_REQUEST, (header, payload, ctx) => {
   ctx.reply(MsgType.TEXT_RESPONSE, responsePayload);
 });
 
+// Handle CLICK_COORDINATE_REQUEST
+server.register(MsgType.CLICK_COORDINATE_REQUEST, (header, payload, ctx) => {
+  const msg = decodeProto<{ x: number; y: number }>('ClickCoordinateRequest', payload);
+  logger.info(`Click from logicId=${header.logicId}: (${msg.x}, ${msg.y})`);
+
+  const responsePayload = encodeProto('ClickCoordinateResponse', { ret: 0 });
+  ctx.reply(MsgType.CLICK_COORDINATE_RESPONSE, responsePayload);
+});
+
 // --- Start ---
 server.start();
 logger.info('Lobby service starting...');

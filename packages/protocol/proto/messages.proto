@@ -16,3 +16,13 @@ message TextRequest {
 message TextResponse {
   string text = 1;
 }
+
+// Binary messages (0x0200 ClickCoordinateRequest, 0x0201 ClickCoordinateResponse)
+message ClickCoordinateRequest {
+  int32 x = 1;
+  int32 y = 2;
+}
+
+message ClickCoordinateResponse {
+  int32 ret = 1;
+}
