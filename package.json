@@ -19,6 +19,7 @@
     "vitest": "^4.0.18"
   },
   "dependencies": {
+    "@rangechow/game-protocol": "file:../game-shared/packages/game-protocol",
     "protobufjs": "^8.0.0",
     "ws": "^8.19.0",
     "zod": "^4.3.6"

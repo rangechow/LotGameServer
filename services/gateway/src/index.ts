@@ -98,9 +98,10 @@ wss.on('connection', (ws: WebSocket) => {
 
           if (frame.msgType === WsMsgType.CLICK_COORDINATE_REQ) {
             // Forward proto payload to Lobby as CLICK_COORDINATE_REQUEST
+            const bodyBuf = Buffer.from(frame.body);
             lobbyClient.sendFrame(
-              createHeader({ msgType: MsgType.CLICK_COORDINATE_REQUEST, bodyLen: frame.body.length, logicId, traceId }),
-              frame.body,
+              createHeader({ msgType: MsgType.CLICK_COORDINATE_REQUEST, bodyLen: bodyBuf.length, logicId, traceId }),
+              bodyBuf,
             );
           } else {
             logger.warn(`Unknown WS binary msgType: 0x${frame.msgType.toString(16)}`);

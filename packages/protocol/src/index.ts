@@ -23,4 +23,4 @@ export { MessageRequester } from './requester';
 
 // WS frame codec (client <-> gateway)
 export { WS_MAGIC, WS_VERSION, WS_HEADER_SIZE, WsMsgType, encodeWsFrame, decodeWsFrame } from './ws-codec';
-export type { WsFrame } from './ws-codec';
+export type { WsFrame, WsMsgTypeValue } from './ws-codec';

@@ -19,7 +19,8 @@
       "@projects/*": ["projects/*"],
       "@utils/*": ["utils/*"],
       "@services/*": ["services/*"],
-      "@configs/*": ["configs/*"]
+      "@configs/*": ["configs/*"],
+      "@rangechow/game-protocol": ["../game-shared/packages/game-protocol/dist/cjs"]
     }
   },
   "include": [
