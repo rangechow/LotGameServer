@@ -8,8 +8,9 @@ export {
   WS_MAGIC,
   WS_VERSION,
   WS_HEADER_SIZE,
-  WsMsgType,
+  WsMsgCmd,
+  MsgKind,
   encodeWsFrame,
   decodeWsFrame,
 } from '@rangechow/game-protocol';
-export type { WsFrame, WsMsgTypeValue } from '@rangechow/game-protocol';
+export type { WsFrame, WsMsgCmdValue } from '@rangechow/game-protocol';

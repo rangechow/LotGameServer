@@ -25,5 +25,5 @@ export { MessageDispatcher } from './dispatcher';
 export { MessageRequester } from './requester';
 
 // WS frame codec (client <-> gateway)
-export { WS_MAGIC, WS_VERSION, WS_HEADER_SIZE, WsMsgType, encodeWsFrame, decodeWsFrame } from './ws-codec';
-export type { WsFrame, WsMsgTypeValue } from './ws-codec';
+export { WS_MAGIC, WS_VERSION, WS_HEADER_SIZE, WsMsgCmd, MsgKind, encodeWsFrame, decodeWsFrame } from './ws-codec';
+export type { WsFrame, WsMsgCmdValue } from './ws-codec';

@@ -1,4 +1,5 @@
 import { WebSocketServer, WebSocket } from 'ws';
+import path from 'path';
 import { loadConfig, z } from '../../../packages/config/src';
 import { initLogger, createLogger, runWithTrace } from '../../../packages/logger/src';
 import {
@@ -8,8 +9,7 @@ import {
 } from '../../../packages/protocol/src';
 import { TcpClient } from '../../../packages/network/src';
 import { Lifecycle } from '../../../packages/lifecycle/src';
-import { initializeProtocolRegistry, createMsg, send as sendWs } from '@rangechow/game-protocol';
-import { WsMsgType } from '@rangechow/game-protocol/src/msg-types';
+import { initializeProtocolRegistry, createMsg, send as sendWs, WsMsgCmd, MsgKind } from '@rangechow/game-protocol';
 
 // --- Config ---
 const configSchema = z.object({
@@ -62,7 +62,7 @@ lobbyClient.register(MsgType.CLICK_COORDINATE_RESPONSE, (header, payload) => {
   const ws = clientsByLogicId.get(header.logicId);
   if (ws && ws.readyState === WebSocket.OPEN) {
     const response = decodeProto<{ ret: number }>('ClickCoordinateResponse', payload);
-    const wsFrame = sendWs(createMsg('ClickCoordinateResponse', response));
+    const wsFrame = sendWs(createMsg('ClickCoordinateResponse', response), MsgKind.Response);
     ws.send(wsFrame);
   } else {
     logger.warn(`logicId ${header.logicId} not found, dropping click response`);
@@ -97,9 +97,9 @@ wss.on('connection', (ws: WebSocket) => {
       runWithTrace(traceId.toString(16), 'gw-recv-bin', () => {
         try {
           const frame = decodeWsFrame(raw);
-          logger.debug(`Binary frame from logicId=${logicId}: msgType=0x${frame.msgType.toString(16)}, bodyLen=${frame.body.length}`);
+          logger.debug(`Binary frame from logicId=${logicId}: msgCmd=0x${frame.msgCmd.toString(16)}, bodyLen=${frame.body.length}`);
 
-          if (frame.msgType === WsMsgType.CLICK_COORDINATE_REQ) {
+          if (frame.msgCmd === WsMsgCmd.CLICK_COORDINATE_REQ) {
             // Forward proto payload to Lobby as CLICK_COORDINATE_REQUEST
             const bodyBuf = Buffer.from(frame.body);
             lobbyClient.sendFrame(
@@ -107,7 +107,7 @@ wss.on('connection', (ws: WebSocket) => {
               bodyBuf,
             );
           } else {
-            logger.warn(`Unknown WS binary msgType: 0x${frame.msgType.toString(16)}`);
+            logger.warn(`Unknown WS binary msgCmd: 0x${frame.msgCmd.toString(16)}`);
           }
         } catch (err) {
           logger.error(`Failed to decode WS frame from logicId=${logicId}: ${(err as Error).message}`);
@@ -147,7 +147,7 @@ wss.on('connection', (ws: WebSocket) => {
 // --- Start ---
 // Initialize protocol registry for WS messages
 initializeProtocolRegistry({
-  protoPath: '../../../game-shared/packages/game-protocol/proto/apps/netdemo/client-server/messages.proto',
+  protoPath: path.resolve(__dirname, '../../../packages/protocol/proto/apps/netdemo/client-server/messages.proto'),
 });
 
 lobbyClient.connect();
