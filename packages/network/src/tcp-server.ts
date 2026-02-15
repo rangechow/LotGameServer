@@ -44,6 +44,14 @@ export class TcpServer {
     }
   }
 
+  disconnectPeer(peerId: string): void {
+    const peer = this.peers.get(peerId);
+    if (peer) {
+      peer.socket.destroy();
+      // The 'close' event on the socket will handle cleanup (peers.delete + disconnect callbacks)
+    }
+  }
+
   onConnect(cb: (peerId: string) => void): void {
     this.connectCallbacks.push(cb);
   }
@@ -68,7 +76,7 @@ export class TcpServer {
 
       const decoder = new FrameDecoder(
         (header, payload) => {
-          this.dispatch(header, payload, peerSendFrame);
+          this.dispatch(header, payload, peerSendFrame, peerId);
         },
         (err) => {
           logger.error(`Frame decode error from ${peerId}: ${err.message}`);
@@ -115,7 +123,7 @@ export class TcpServer {
     }
   }
 
-  private async dispatch(header: Header, payload: Buffer, sendFrame: (frame: Buffer) => void): Promise<void> {
+  private async dispatch(header: Header, payload: Buffer, sendFrame: (frame: Buffer) => void, peerId: string): Promise<void> {
     const handle = this.handlers.get(header.msgType);
     if (!handle) {
       this.options.logger.warn(`No handler for msgType 0x${header.msgType.toString(16).padStart(4, '0')}`);
@@ -123,6 +131,7 @@ export class TcpServer {
     }
 
     const ctx = createHandlerContext(header, this.options.logger, sendFrame);
+    ctx.peerId = peerId;
     try {
       await handle(header, payload, ctx);
     } catch (err) {

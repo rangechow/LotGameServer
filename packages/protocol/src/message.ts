@@ -12,19 +12,74 @@ import { decodeHeader } from './header';
 import { encodeFrame, FrameDecoder } from './frame';
 import { getPackageName, getProtoPath } from './config';
 
-let root: protobuf.Root | null = null;
+// --- Proto root management ---
 
-function getRoot(): protobuf.Root {
-  if (!root) {
+/** Game-specific proto root (client-server messages) */
+let gameRoot: protobuf.Root | null = null;
+
+/** Service-internal proto root (registration, heartbeat, etc.) */
+let serviceRoot: protobuf.Root | null = null;
+
+/** Package name for service-internal messages */
+const SERVICE_INTERNAL_PACKAGE = 'service_internal';
+
+function getGameRoot(): protobuf.Root {
+  if (!gameRoot) {
     const protoPath = path.resolve(__dirname, getProtoPath('client-server'));
-    root = protobuf.loadSync(protoPath);
+    gameRoot = protobuf.loadSync(protoPath);
   }
-  return root;
+  return gameRoot;
 }
 
+function getServiceRoot(): protobuf.Root {
+  if (!serviceRoot) {
+    const protoPath = path.resolve(__dirname, '../proto/service-internal/messages.proto');
+    serviceRoot = protobuf.loadSync(protoPath);
+  }
+  return serviceRoot;
+}
+
+/**
+ * Resolve protobuf message type by name.
+ * Service-internal messages (prefixed with SERVICE_INTERNAL_PACKAGE) use the
+ * service-internal proto root; all others use the game-specific root.
+ */
 function getMessageType(messageName: string): protobuf.Type {
+  const info = getMessageInfo(messageName);
+  if (info) {
+    return info.root.lookupType(`${info.packageName}.${info.shortName}`);
+  }
+  // Default: game-specific
   const packageName = getPackageName();
-  return getRoot().lookupType(`${packageName}.${messageName}`);
+  return getGameRoot().lookupType(`${packageName}.${messageName}`);
+}
+
+/**
+ * Metadata about a proto message, including which root and package it belongs to
+ */
+interface MessageInfo {
+  root: protobuf.Root;
+  packageName: string;
+  shortName: string;
+}
+
+/**
+ * Service-internal message names (without package prefix)
+ */
+const SERVICE_INTERNAL_MESSAGES = new Set([
+  'ServiceRegisterRequest',
+  'ServiceRegisterResponse',
+]);
+
+function getMessageInfo(messageName: string): MessageInfo | null {
+  if (SERVICE_INTERNAL_MESSAGES.has(messageName)) {
+    return {
+      root: getServiceRoot(),
+      packageName: SERVICE_INTERNAL_PACKAGE,
+      shortName: messageName,
+    };
+  }
+  return null;
 }
 
 /**
@@ -126,6 +181,8 @@ function getMessageNameFromMsgType(msgType: number): string | null {
     [MsgType.CLICK_COORDINATE_RESPONSE]: 'ClickCoordinateResponse',
     [MsgType.CLIENT_CONNECTED]: 'ClientConnected',  // Empty
     [MsgType.CLIENT_DISCONNECTED]: 'ClientDisconnected',  // Empty
+    [MsgType.SERVICE_REGISTER_REQ]: 'ServiceRegisterRequest',
+    [MsgType.SERVICE_REGISTER_RESP]: 'ServiceRegisterResponse',
   };
   return msgTypeToName[msgType] || null;
 }

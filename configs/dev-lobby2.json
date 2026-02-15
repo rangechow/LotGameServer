@@ -1,0 +1,22 @@
+{
+  "gateway": {
+    "nodeId": 1,
+    "wsPort": 9001,
+    "internalPort": 9100,
+    "logLevel": "debug"
+  },
+  "lobby": {
+    "nodeId": 102,
+    "serviceType": "lobby",
+    "serviceId": "lobby-2",
+    "gateways": [
+      { "host": "127.0.0.1", "port": 9100 }
+    ],
+    "logLevel": "debug"
+  },
+  "logsvr": {
+    "udpPort": 9200,
+    "logLevel": "debug",
+    "logDir": "logs"
+  }
+}

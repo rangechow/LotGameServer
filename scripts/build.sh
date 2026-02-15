@@ -20,4 +20,8 @@ else
     echo "[build] Warning: Proto file not found in game-shared, skipping copy"
 fi
 
+echo "[build] Copying service-internal proto files..."
+mkdir -p dist/packages/protocol/proto/service-internal
+cp packages/protocol/proto/service-internal/messages.proto dist/packages/protocol/proto/service-internal/
+
 echo "[build] Done. Output in dist/"

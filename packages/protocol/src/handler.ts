@@ -5,6 +5,8 @@ import type { Logger } from '../../logger/src';
 export interface HandlerContext {
   header: Header;
   logger: Logger;
+  /** The TCP peer identifier (ip:port). Present only in TcpServer dispatch. */
+  peerId?: string;
   reply: (msgType: number, payload: Buffer) => void;
   push: (logicId: bigint, msgType: number, payload: Buffer) => void;
 }
@@ -29,6 +31,8 @@ export function createHandlerContext(
         msgType,
         msgId: header.msgId,
         bodyLen: payload.length,
+        srcId: header.destId,
+        destId: header.srcId,
         logicId: header.logicId,
         traceId: header.traceId,
         spanId: header.spanId,
@@ -40,6 +44,8 @@ export function createHandlerContext(
         msgType,
         msgId: 0,
         bodyLen: payload.length,
+        srcId: header.destId,
+        destId: header.srcId,
         logicId,
         traceId: header.traceId,
         spanId: header.spanId,

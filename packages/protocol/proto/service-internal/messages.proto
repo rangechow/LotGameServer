@@ -1,0 +1,13 @@
+syntax = "proto3";
+package service_internal;
+
+message ServiceRegisterRequest {
+  string service_type = 1;
+  string service_id = 2;
+  repeated uint32 cmds = 3;
+}
+
+message ServiceRegisterResponse {
+  int32 code = 1;
+  string message = 2;
+}

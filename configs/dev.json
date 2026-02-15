@@ -1,11 +1,17 @@
 {
   "gateway": {
-    "wsPort": 8080,
+    "nodeId": 1,
+    "wsPort": 9001,
+    "internalPort": 9100,
     "logLevel": "debug"
   },
   "lobby": {
-    "tcpHost": "127.0.0.1",
-    "tcpPort": 9101,
+    "nodeId": 101,
+    "serviceType": "lobby",
+    "serviceId": "lobby-1",
+    "gateways": [
+      { "host": "127.0.0.1", "port": 9100 }
+    ],
     "logLevel": "debug"
   },
   "logsvr": {

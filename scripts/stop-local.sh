@@ -24,7 +24,8 @@ stop_service() {
 }
 
 stop_service "gateway"
-stop_service "lobby"
+stop_service "lobby-1"
+stop_service "lobby-2"
 stop_service "logsvr"
 
 echo "[stop] Done"

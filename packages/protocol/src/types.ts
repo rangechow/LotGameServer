@@ -1,7 +1,7 @@
 // --- Protocol constants ---
 export const MAGIC = 0xEB17;
-export const VERSION = 1;
-export const HEADER_SIZE = 38;
+export const VERSION = 2;
+export const HEADER_SIZE = 44;
 export const MAX_BODY_SIZE = 16 * 1024 * 1024; // 16MB
 
 // --- Header interface ---
@@ -12,6 +12,8 @@ export interface Header {
   msgType: number;
   msgId: number;
   bodyLen: number;
+  srcId: number;
+  destId: number;
   logicId: bigint;
   traceId: bigint;
   spanId: bigint;
@@ -23,6 +25,8 @@ export const MsgType = {
   CLIENT_CONNECTED: 0x0001,
   CLIENT_DISCONNECTED: 0x0002,
   HEARTBEAT: 0x0010,
+  SERVICE_REGISTER_REQ: 0x0020,
+  SERVICE_REGISTER_RESP: 0x0021,
 
   // Framework (0x0100 - 0x0FFF)
   TEXT_REQUEST: 0x0100,
@@ -48,6 +52,8 @@ export function createHeader(partial: Partial<Header> & { msgType: number; bodyL
     version: VERSION,
     flags: Flags.NONE,
     msgId: 0,
+    srcId: 0,
+    destId: 0,
     logicId: 0n,
     traceId: 0n,
     spanId: 0n,

@@ -16,6 +16,10 @@ const ENV_MAP: Record<string, string> = {
 };
 
 function resolveConfigPath(): string {
+  // Allow explicit config file path via CONFIG_FILE env
+  if (process.env.CONFIG_FILE) {
+    return path.resolve(process.cwd(), process.env.CONFIG_FILE);
+  }
   const nodeEnv = process.env.NODE_ENV || 'development';
   const envName = ENV_MAP[nodeEnv] || nodeEnv;
   return path.resolve(process.cwd(), 'configs', `${envName}.json`);

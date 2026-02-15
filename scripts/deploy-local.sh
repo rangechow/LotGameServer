@@ -8,7 +8,7 @@ PID_DIR="$PROJECT_ROOT/.pids"
 cd "$PROJECT_ROOT"
 
 # Stop existing services if running
-if [ -f "$PID_DIR/lobby.pid" ] || [ -f "$PID_DIR/gateway.pid" ] || [ -f "$PID_DIR/logsvr.pid" ]; then
+if [ -f "$PID_DIR/lobby-1.pid" ] || [ -f "$PID_DIR/lobby-2.pid" ] || [ -f "$PID_DIR/gateway.pid" ] || [ -f "$PID_DIR/logsvr.pid" ]; then
   echo "[deploy] Stopping existing services..."
   "$SCRIPT_DIR/stop-local.sh" 2>/dev/null || true
 fi
@@ -30,29 +30,37 @@ echo "[deploy] LogSvr started (PID: $LOGSVR_PID)"
 # Wait for LogSvr to be ready
 sleep 1
 
-# Start Lobby
-echo "[deploy] Starting Lobby..."
-node dist/services/lobby/src/index.js > /dev/null 2>&1 &
-LOBBY_PID=$!
-echo $LOBBY_PID > "$PID_DIR/lobby.pid"
-echo "[deploy] Lobby started (PID: $LOBBY_PID)"
-
-# Wait for Lobby to be ready
-sleep 2
-
-# Start Gateway
+# Start Gateway (must be up before Lobby connects to it)
 echo "[deploy] Starting Gateway..."
 node dist/services/gateway/src/index.js > /dev/null 2>&1 &
 GATEWAY_PID=$!
 echo $GATEWAY_PID > "$PID_DIR/gateway.pid"
 echo "[deploy] Gateway started (PID: $GATEWAY_PID)"
 
+# Wait for Gateway internal TCP server to be ready
+sleep 2
+
+# Start Lobby-1 (default config)
+echo "[deploy] Starting Lobby-1..."
+node dist/services/lobby/src/index.js > /dev/null 2>&1 &
+LOBBY1_PID=$!
+echo $LOBBY1_PID > "$PID_DIR/lobby-1.pid"
+echo "[deploy] Lobby-1 started (PID: $LOBBY1_PID)"
+
+# Start Lobby-2 (uses dev-lobby2.json config)
+echo "[deploy] Starting Lobby-2..."
+CONFIG_FILE=configs/dev-lobby2.json node dist/services/lobby/src/index.js > /dev/null 2>&1 &
+LOBBY2_PID=$!
+echo $LOBBY2_PID > "$PID_DIR/lobby-2.pid"
+echo "[deploy] Lobby-2 started (PID: $LOBBY2_PID)"
+
 sleep 1
 
 echo ""
 echo "[deploy] All services running:"
 echo "  LogSvr  PID: $LOGSVR_PID"
-echo "  Lobby   PID: $LOBBY_PID"
 echo "  Gateway PID: $GATEWAY_PID"
+echo "  Lobby-1 PID: $LOBBY1_PID  (nodeId=101, serviceId=lobby-1)"
+echo "  Lobby-2 PID: $LOBBY2_PID  (nodeId=102, serviceId=lobby-2)"
 echo ""
 echo "Stop with: scripts/stop-local.sh"

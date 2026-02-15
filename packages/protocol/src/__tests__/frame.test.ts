@@ -9,8 +9,12 @@ describe('encodeFrame', () => {
     const frame = encodeFrame(header, payload);
 
     expect(frame.length).toBe(HEADER_SIZE + payload.length);
-    // bodyLen in the frame should match payload length
-    expect(frame.readUInt32BE(10)).toBe(payload.length);
+    // bodyLen in the frame should match payload length (now at offset 12)
+    expect(frame.readUInt32BE(12)).toBe(payload.length);
+  });
+
+  it('HEADER_SIZE is 44 bytes for v2 protocol', () => {
+    expect(HEADER_SIZE).toBe(44);
   });
 });
 
@@ -102,5 +106,28 @@ describe('FrameDecoder', () => {
     decoder.feed(badFrame);
     expect(errors).toHaveLength(1);
     expect(errors[0].message).toContain('Invalid magic');
+  });
+
+  it('preserves srcId and destId through frame encode/decode', () => {
+    const header = createHeader({
+      msgType: 0x0020,
+      bodyLen: 0,
+      srcId: 42,
+      destId: 99,
+    });
+    const payload = Buffer.from('routing-test');
+    const frame = encodeFrame(header, payload);
+
+    const results: Array<{ srcId: number; destId: number; payload: string }> = [];
+    const decoder = new FrameDecoder((h, p) => {
+      results.push({ srcId: h.srcId, destId: h.destId, payload: p.toString() });
+    });
+
+    decoder.feed(frame);
+
+    expect(results).toHaveLength(1);
+    expect(results[0].srcId).toBe(42);
+    expect(results[0].destId).toBe(99);
+    expect(results[0].payload).toBe('routing-test');
   });
 });
