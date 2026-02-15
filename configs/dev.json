@@ -5,12 +5,25 @@
     "internalPort": 9100,
     "logLevel": "debug"
   },
+  "room": {
+    "nodeId": 201,
+    "serviceType": "room",
+    "serviceId": "room-1",
+    "internalPort": 9300,
+    "gateways": [
+      { "host": "127.0.0.1", "port": 9100 }
+    ],
+    "logLevel": "debug"
+  },
   "lobby": {
     "nodeId": 101,
     "serviceType": "lobby",
     "serviceId": "lobby-1",
     "gateways": [
       { "host": "127.0.0.1", "port": 9100 }
+    ],
+    "internalNodes": [
+      { "nodeType": "room", "host": "127.0.0.1", "port": 9300 }
     ],
     "logLevel": "debug"
   },

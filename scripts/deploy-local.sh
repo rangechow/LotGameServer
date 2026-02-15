@@ -8,7 +8,7 @@ PID_DIR="$PROJECT_ROOT/.pids"
 cd "$PROJECT_ROOT"
 
 # Stop existing services if running
-if [ -f "$PID_DIR/lobby-1.pid" ] || [ -f "$PID_DIR/lobby-2.pid" ] || [ -f "$PID_DIR/gateway.pid" ] || [ -f "$PID_DIR/logsvr.pid" ]; then
+if [ -f "$PID_DIR/lobby-1.pid" ] || [ -f "$PID_DIR/lobby-2.pid" ] || [ -f "$PID_DIR/gateway.pid" ] || [ -f "$PID_DIR/room-1.pid" ] || [ -f "$PID_DIR/logsvr.pid" ]; then
   echo "[deploy] Stopping existing services..."
   "$SCRIPT_DIR/stop-local.sh" 2>/dev/null || true
 fi
@@ -30,7 +30,7 @@ echo "[deploy] LogSvr started (PID: $LOGSVR_PID)"
 # Wait for LogSvr to be ready
 sleep 1
 
-# Start Gateway (must be up before Lobby connects to it)
+# Start Gateway (must be up before Room and Lobby connect to it)
 echo "[deploy] Starting Gateway..."
 node dist/services/gateway/src/index.js > /dev/null 2>&1 &
 GATEWAY_PID=$!
@@ -39,6 +39,16 @@ echo "[deploy] Gateway started (PID: $GATEWAY_PID)"
 
 # Wait for Gateway internal TCP server to be ready
 sleep 2
+
+# Start Room-1 (must be up before Lobby connects to it for internal requests)
+echo "[deploy] Starting Room-1..."
+node dist/services/room/src/index.js > /dev/null 2>&1 &
+ROOM1_PID=$!
+echo $ROOM1_PID > "$PID_DIR/room-1.pid"
+echo "[deploy] Room-1 started (PID: $ROOM1_PID)"
+
+# Wait for Room internal TCP server to be ready
+sleep 1
 
 # Start Lobby-1 (default config)
 echo "[deploy] Starting Lobby-1..."
@@ -60,6 +70,7 @@ echo ""
 echo "[deploy] All services running:"
 echo "  LogSvr  PID: $LOGSVR_PID"
 echo "  Gateway PID: $GATEWAY_PID"
+echo "  Room-1  PID: $ROOM1_PID   (nodeId=201, serviceId=room-1)"
 echo "  Lobby-1 PID: $LOBBY1_PID  (nodeId=101, serviceId=lobby-1)"
 echo "  Lobby-2 PID: $LOBBY2_PID  (nodeId=102, serviceId=lobby-2)"
 echo ""

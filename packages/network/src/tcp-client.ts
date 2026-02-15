@@ -44,6 +44,15 @@ export class TcpClient {
     }
   }
 
+  /** Write a pre-encoded frame buffer directly to the socket. */
+  writeRaw(frame: Buffer): void {
+    if (this.socket && !this.socket.destroyed) {
+      this.socket.write(frame);
+    } else {
+      this.options.logger.warn('Cannot send raw, TCP not connected');
+    }
+  }
+
   onConnect(cb: () => void): void {
     this.connectCallbacks.push(cb);
   }

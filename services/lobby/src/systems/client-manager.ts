@@ -3,7 +3,7 @@ import {
   createHeader, encodeProto,
 } from '../../../../packages/protocol/src';
 import type { Player } from '../models/player';
-import type { GatewayManager } from './gateway-manager';
+import type { GatewayManager } from '../../../../packages/gateway-client/src';
 
 export interface ClientManagerConfig {
   nodeId: number;

@@ -11,3 +11,10 @@ message ServiceRegisterResponse {
   int32 code = 1;
   string message = 2;
 }
+
+message GetRandomValueRequest {
+}
+
+message GetRandomValueResponse {
+  int32 value = 1;
+}

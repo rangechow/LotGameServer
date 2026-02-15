@@ -70,6 +70,8 @@ interface MessageInfo {
 const SERVICE_INTERNAL_MESSAGES = new Set([
   'ServiceRegisterRequest',
   'ServiceRegisterResponse',
+  'GetRandomValueRequest',
+  'GetRandomValueResponse',
 ]);
 
 function getMessageInfo(messageName: string): MessageInfo | null {
@@ -175,6 +177,8 @@ const systemMsgTypeToName: Record<number, string> = {
   [SystemMsgType.CLIENT_DISCONNECTED]: 'ClientDisconnected',
   [SystemMsgType.SERVICE_REGISTER_REQ]: 'ServiceRegisterRequest',
   [SystemMsgType.SERVICE_REGISTER_RESP]: 'ServiceRegisterResponse',
+  [SystemMsgType.GET_RANDOM_VALUE_REQ]: 'GetRandomValueRequest',
+  [SystemMsgType.GET_RANDOM_VALUE_RESP]: 'GetRandomValueResponse',
 };
 
 /**

@@ -17,6 +17,8 @@ const SERVICE_INTERNAL_PACKAGE = 'service_internal';
 const SERVICE_INTERNAL_MESSAGES = new Set([
   'ServiceRegisterRequest',
   'ServiceRegisterResponse',
+  'GetRandomValueRequest',
+  'GetRandomValueResponse',
 ]);
 
 /**

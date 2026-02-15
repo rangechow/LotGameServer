@@ -10,6 +10,7 @@
     "start:gateway": "npx ts-node --project tsconfig.json services/gateway/src/index.ts",
     "start:lobby": "npx ts-node --project tsconfig.json services/lobby/src/index.ts",
     "start:lobby2": "CONFIG_FILE=configs/dev-lobby2.json npx ts-node --project tsconfig.json services/lobby/src/index.ts",
+    "start:room": "npx ts-node --project tsconfig.json services/room/src/index.ts",
     "start:logsvr": "npx ts-node --project tsconfig.json services/logsvr/src/index.ts"
   },
   "devDependencies": {

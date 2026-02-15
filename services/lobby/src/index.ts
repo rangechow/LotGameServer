@@ -1,8 +1,9 @@
 import { loadConfig, z } from '../../../packages/config/src';
 import { initLogger, createLogger } from '../../../packages/logger/src';
-import { MsgType } from '../../../packages/protocol/src';
+import { MsgType, SystemMsgType } from '../../../packages/protocol/src';
 import { Lifecycle } from '../../../packages/lifecycle/src';
-import { GatewayManager } from './systems/gateway-manager';
+import { InternalNodeManager } from '../../../packages/internal-node/src';
+import { GatewayManager } from '../../../packages/gateway-client/src';
 import { ClientManager } from './systems/client-manager';
 import { registerAllHandlers } from './handlers';
 
@@ -16,6 +17,11 @@ const configSchema = z.object({
       host: z.string(),
       port: z.number().int().min(1).max(65535),
     })).min(1),
+    internalNodes: z.array(z.object({
+      nodeType: z.string(),
+      host: z.string(),
+      port: z.number().int().min(1).max(65535),
+    })).default([]),
     logLevel: z.enum(['debug', 'info', 'warn', 'error']).default('debug'),
   }),
   logsvr: z.object({
@@ -27,8 +33,23 @@ const config = loadConfig(configSchema);
 initLogger({ udpPort: config.logsvr.udpPort });
 const logger = createLogger('lobby', config.lobby.logLevel);
 
+// --- Internal Node Manager (connections to other backend services) ---
+const internalNodeManager = new InternalNodeManager(
+  config.lobby.internalNodes,
+  logger,
+  [SystemMsgType.GET_RANDOM_VALUE_RESP],
+);
+
 // --- Systems ---
-const gatewayManager = new GatewayManager(config.lobby, logger);
+const HANDLED_CMDS = [
+  MsgType.TEXT_REQ,
+  MsgType.TEXT_RESP,
+  MsgType.CLICK_COORDINATE_REQ,
+  MsgType.CLICK_COORDINATE_RESP,
+  MsgType.MULTIPLY_REQ,
+  MsgType.MULTIPLY_RESP,
+];
+const gatewayManager = new GatewayManager(config.lobby, logger, HANDLED_CMDS);
 gatewayManager.createClients();
 
 const clientManager = new ClientManager({ nodeId: config.lobby.nodeId }, logger, gatewayManager);
@@ -47,19 +68,21 @@ for (const client of gatewayManager.getClients()) {
   });
 
   // Business message handlers
-  registerAllHandlers(client, { logger });
+  registerAllHandlers(client, { logger, internalNodeManager });
 }
 
 // --- System handlers (SERVICE_REGISTER_RESP) ---
 gatewayManager.registerSystemHandlers();
 
-// --- Start: connect to all Gateways ---
+// --- Start: connect to all Gateways and internal nodes ---
+internalNodeManager.connectAll();
 gatewayManager.connectAll();
 logger.info('Lobby service starting...');
 
 // --- Lifecycle ---
 const lifecycle = new Lifecycle({ logger });
 lifecycle.onShutdown('logger', () => logger.close());
+lifecycle.onShutdown('internal-nodes', () => internalNodeManager.disconnectAll());
 lifecycle.onShutdown('gateway-clients', () => {
   gatewayManager.disconnectAll();
   clientManager.clear();

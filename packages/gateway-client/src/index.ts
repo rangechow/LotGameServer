@@ -1,9 +1,9 @@
-import { TcpClient } from '../../../../packages/network/src';
+import { TcpClient } from '../../network/src';
 import {
   MsgType, createHeader,
   encodeProto, decodeProto,
-} from '../../../../packages/protocol/src';
-import type { Logger } from '../../../../packages/logger/src';
+} from '../../protocol/src';
+import type { Logger } from '../../logger/src';
 
 export interface GatewayManagerConfig {
   nodeId: number;
@@ -37,18 +37,12 @@ export class GatewayManager {
    * Both request cmds (routed TO this service) and response cmds (sent BY
    * this service back through the gateway) must be declared.
    */
-  private readonly HANDLED_CMDS = [
-    MsgType.TEXT_REQ,
-    MsgType.TEXT_RESP,
-    MsgType.CLICK_COORDINATE_REQ,
-    MsgType.CLICK_COORDINATE_RESP,
-    MsgType.MULTIPLY_REQ,
-    MsgType.MULTIPLY_RESP,
-  ];
+  private readonly handledCmds: number[];
 
-  constructor(config: GatewayManagerConfig, logger: Logger) {
+  constructor(config: GatewayManagerConfig, logger: Logger, handledCmds: number[] = []) {
     this.config = config;
     this.logger = logger;
+    this.handledCmds = handledCmds;
   }
 
   /**
@@ -72,7 +66,7 @@ export class GatewayManager {
         const body = encodeProto('ServiceRegisterRequest', {
           serviceType: this.config.serviceType,
           serviceId: this.config.serviceId,
-          cmds: this.HANDLED_CMDS,
+          cmds: this.handledCmds,
         });
         const header = createHeader({
           msgType: MsgType.SERVICE_REGISTER_REQ,
