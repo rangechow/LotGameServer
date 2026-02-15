@@ -27,6 +27,14 @@
     "tcpPort": 9101,
     "logLevel": "debug"
   },
+  "room": {
+    "nodeId": 201,
+    "serviceType": "room",
+    "serviceId": "room-1",
+    "internalPort": 9300,
+    "gateways": [{ "host": "127.0.0.1", "port": 9100 }],
+    "logLevel": "debug"
+  },
   "logsvr": {
     "udpPort": 9200,
     "logLevel": "debug",
@@ -46,6 +54,17 @@
 #### Scenario: Lobby 读取 TCP 端口
 - **WHEN** Lobby 启动并加载配置
 - **THEN** SHALL 从 `lobby.tcpPort` 字段获取 TCP 监听端口
+
+#### Scenario: Lobby 读取内部节点配置
+- **WHEN** Lobby 启动并需要连接内部服务
+- **THEN** SHALL 从 `lobby.internalNodes` 数组获取内部节点列表（nodeType、host、port）
+
+#### Scenario: Room 读取配置
+- **WHEN** Room 启动并加载配置
+- **THEN** SHALL 从 `room.nodeId` 获取节点 ID
+- **AND** SHALL 从 `room.internalPort` 获取内部 TCP 端口
+- **AND** SHALL 从 `room.gateways` 获取 Gateway 地址列表
+- **AND** SHALL 从 `room.serviceType` 和 `room.serviceId` 获取服务注册信息
 
 #### Scenario: LogSvr 读取 UDP 端口和日志配置
 - **WHEN** LogSvr 启动并加载配置

@@ -16,13 +16,17 @@
 - **WHEN** 运行 `services/gateway/start.sh`
 - **THEN** SHALL 使用 `node` 启动 `dist/services/gateway/src/index.js`
 
+#### Scenario: 启动 Room 服务
+- **WHEN** 运行 `services/room/start.sh`
+- **THEN** SHALL 使用 `node` 启动 `dist/services/room/src/index.js`
+
 ### Requirement: 一键本地部署脚本
 `scripts/deploy-local.sh` MUST 依次执行构建、启动 Lobby、启动 Gateway，并记录 PID 以便停止。
 
 #### Scenario: 一键部署
 - **WHEN** 运行 `scripts/deploy-local.sh`
-- **THEN** SHALL 先构建，再后台启动 Lobby，等待就绪后后台启动 Gateway，输出两个服务的 PID
+- **THEN** SHALL 先构建，再后台启动 Gateway，启动 Room，等待就绪后后台启动 Lobby，输出所有服务的 PID
 
 #### Scenario: 停止已部署的服务
 - **WHEN** 运行 `scripts/stop-local.sh`
-- **THEN** SHALL 根据 PID 文件停止 Lobby 和 Gateway 进程
+- **THEN** SHALL 根据 PID 文件停止 Lobby、Room 和 Gateway 进程

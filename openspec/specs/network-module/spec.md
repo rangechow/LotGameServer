@@ -93,3 +93,14 @@ TcpClient MUST 提供 register 和 sendFrame 方法。
 #### Scenario: 未连接时发帧
 - **WHEN** 调用 sendFrame 但 socket 未连接或已销毁
 - **THEN** SHALL 记录警告日志，不抛出异常
+
+### Requirement: TcpClient 支持原始帧写入
+TcpClient MUST 提供 `writeRaw(frame: Buffer)` 方法，允许直接写入预编码的帧数据到 socket。
+
+#### Scenario: 发送预编码帧
+- **WHEN** 调用 `client.writeRaw(frame)`
+- **THEN** SHALL 将 frame 直接写入 socket
+
+#### Scenario: 未连接时写入原始帧
+- **WHEN** 调用 writeRaw 但 socket 未连接或已销毁
+- **THEN** SHALL 记录警告日志，不抛出异常

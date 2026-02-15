@@ -8,6 +8,7 @@ Lobby MUST 在启动时创建 Lifecycle 实例并注册退出钩子，确保收�
 #### Scenario: 优雅关闭通过 system 清理
 - **WHEN** 优雅退出流程触发
 - **THEN** SHALL 调用 `GatewayManager.disconnectAll()` 断开所有网关连接
+- **AND** SHALL 调用 `InternalNodeManager.disconnectAll()` 断开所有内部节点连接
 - **AND** SHALL 调用 `ClientManager.clear()` 清空在线客户端状态
 
 ### Requirement: Lobby handler 使用 WsMsgCmd 键名
@@ -30,38 +31,36 @@ Lobby service 的 HANDLED_CMDS 和 handler 注册 SHALL 使用从 game-shared �
 - **WHEN** `registerAllHandlers(client, deps)` 被调用
 - **THEN** SHALL 在 `MsgType.TEXT_REQ` 上注册 text handler
 - **AND** SHALL 在 `MsgType.CLICK_COORDINATE_REQ` 上注册 click coordinate handler
-- **AND** SHALL 在 `MsgType.MULTIPLY_REQ` 上注册 multiply handler
+- **AND** SHALL 在 `MsgType.MULTIPLY_REQ` 上注册 multiply handler（async）
 - **AND** 各 handler 的 `ctx.reply()` SHALL 使用对应的 `MsgType.XXX_RESP` 键
 
-### Requirement: GatewayManager 管理网关连接
+#### Scenario: Multiply handler 从 Room 获取随机值
+- **WHEN** 收到 `MULTIPLY_REQ` 消息
+- **THEN** SHALL 通过 InternalNodeManager 获取 room 的 MessageRequester
+- **AND** SHALL 发送 `GET_RANDOM_VALUE_REQ` 并 await 响应
+- **AND** SHALL 返回 `msg.value * randomValue` 作为 MULTIPLY_RESP
 
-GatewayManager SHALL 作为服务级单例 system，封装所有网关连接管理逻辑：
+### Requirement: GatewayManager 使用共享公共包
 
-- 根据配置创建 TcpClient 实例
-- 处理连接回调（自动发送 SERVICE_REGISTER_REQ）
-- 处理断开回调（清理网关映射）
-- 处理 SERVICE_REGISTER_RESP（记录网关映射）
-- 提供 `getGatewayClient(nodeId)` 供推送使用
+Lobby SHALL 使用 `packages/gateway-client/` 中的共享 GatewayManager，传入 HANDLED_CMDS 列表。
 
-#### Scenario: 创建网关连接
-- **WHEN** GatewayManager 初始化
-- **THEN** SHALL 根据配置为每个 gateway 地址创建一个 TcpClient 实例
+#### Scenario: 创建 GatewayManager
+- **WHEN** Lobby 服务启动
+- **THEN** SHALL 从 `packages/gateway-client/` 导入 GatewayManager
+- **AND** SHALL 传入 HANDLED_CMDS 包含所有客户端 cmd
 
-#### Scenario: 连接时自动注册
-- **WHEN** TcpClient 连接到 Gateway 成功
-- **THEN** SHALL 自动发送 SERVICE_REGISTER_REQ，包含 serviceType、serviceId 和 HANDLED_CMDS
+### Requirement: InternalNodeManager 管理内部服务连接
 
-#### Scenario: 注册成功
-- **WHEN** 收到 SERVICE_REGISTER_RESP 且 code === 0
-- **THEN** SHALL 将 gatewayNodeId 与 TcpClient 建立映射
+Lobby SHALL 使用 InternalNodeManager 管理到其他内部服务的 TCP 连接。
 
-#### Scenario: 断开时清理
-- **WHEN** TcpClient 与 Gateway 断开
-- **THEN** SHALL 从映射中移除该 Gateway
+#### Scenario: 创建 InternalNodeManager
+- **WHEN** Lobby 服务启动
+- **THEN** SHALL 创建 InternalNodeManager，传入配置的 `internalNodes` 和需要监听的 response 消息类型
+- **AND** SHALL 调用 `connectAll()` 连接所有配置的内部节点
 
-#### Scenario: 查询网关连接
-- **WHEN** 调用 `getGatewayClient(nodeId)`
-- **THEN** SHALL 返回对应的 TcpClient 实例，若不存在返回 undefined
+#### Scenario: 优雅关闭时断开内部连接
+- **WHEN** 优雅退出流程触发
+- **THEN** SHALL 调用 `internalNodeManager.disconnectAll()`
 
 ### Requirement: ClientManager 管理在线客户端
 
