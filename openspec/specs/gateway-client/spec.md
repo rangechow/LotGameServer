@@ -29,6 +29,6 @@ GatewayManager SHALL 作为共享公共包（`packages/gateway-client/`），封
 
 #### Scenario: 各服务复用
 - **WHEN** Lobby 服务使用 GatewayManager
-- **THEN** SHALL 传入 HANDLED_CMDS 包含其处理的客户端 cmd 列表
+- **THEN** SHALL 传入 `extractClientCmds(handlers)` 的结果作为 handledCmds
 - **WHEN** Room 服务使用 GatewayManager
-- **THEN** SHALL 传入空的 HANDLED_CMDS（当前无客户端 cmd）
+- **THEN** SHALL 传入 `extractClientCmds(handlers)` 的结果作为 handledCmds（当前无客户端 cmd 时结果为空数组）

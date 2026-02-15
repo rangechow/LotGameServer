@@ -24,4 +24,8 @@ echo "[build] Copying service-internal proto files..."
 mkdir -p dist/packages/protocol/proto/service-internal
 cp packages/protocol/proto/service-internal/messages.proto dist/packages/protocol/proto/service-internal/
 
+echo "[build] Copying config files..."
+mkdir -p dist/configs
+cp configs/*.json dist/configs/
+
 echo "[build] Done. Output in dist/"

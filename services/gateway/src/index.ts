@@ -10,7 +10,9 @@ import { NetworkServerModule, WebSocketServerTransport, EventEmitter } from '@ra
 import { ClientConnection } from './systems/client-connection';
 import { UplinkRouter } from './systems/uplink-router';
 import { DownlinkRouter } from './systems/downlink-router';
-import { registerServiceRegisterHandler } from './handlers/service-register.handler';
+import { initContext } from './systems/service-context';
+import { createAllHandlers } from './handlers';
+import { setupConnectionLifecycle } from './handlers/service-register.handler';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Config
@@ -99,6 +101,18 @@ const downlinkRouter = new DownlinkRouter(
 );
 
 // ─────────────────────────────────────────────────────────────────────────────
+// Initialize service context
+// ─────────────────────────────────────────────────────────────────────────────
+
+initContext({
+  logger,
+  registry,
+  downlinkRouter,
+  peerNodeIds,
+  config: { nodeId: GATEWAY_NODE_ID },
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
 // Uplink routing: client -> backend
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -125,17 +139,15 @@ networkServer.on('error', (error: Error) => {
 });
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Service registration handler
+// Service registration handler & connection lifecycle
 // ─────────────────────────────────────────────────────────────────────────────
 
-registerServiceRegisterHandler(
-  internalServer,
-  { nodeId: GATEWAY_NODE_ID },
-  logger,
-  registry,
-  downlinkRouter,
-  peerNodeIds,
-);
+setupConnectionLifecycle(internalServer);
+
+const handlers = createAllHandlers();
+for (const h of handlers) {
+  internalServer.register(h.cmd, h.handler);
+}
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Start

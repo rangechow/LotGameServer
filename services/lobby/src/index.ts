@@ -4,8 +4,10 @@ import { MsgType, SystemMsgType } from '../../../packages/protocol/src';
 import { Lifecycle } from '../../../packages/lifecycle/src';
 import { InternalNodeManager } from '../../../packages/internal-node/src';
 import { GatewayManager } from '../../../packages/gateway-client/src';
+import { extractClientCmds } from '../../../packages/handler-registry/src';
 import { ClientManager } from './systems/client-manager';
-import { registerAllHandlers } from './handlers';
+import { initContext } from './systems/service-context';
+import { createAllHandlers } from './handlers';
 
 // --- Config ---
 const configSchema = z.object({
@@ -40,16 +42,15 @@ const internalNodeManager = new InternalNodeManager(
   [SystemMsgType.GET_RANDOM_VALUE_RESP],
 );
 
+// --- Initialize service context ---
+initContext({ logger, internalNodeManager });
+
+// --- Handlers & client cmd extraction ---
+const handlers = createAllHandlers();
+const clientCmds = extractClientCmds(handlers);
+
 // --- Systems ---
-const HANDLED_CMDS = [
-  MsgType.TEXT_REQ,
-  MsgType.TEXT_RESP,
-  MsgType.CLICK_COORDINATE_REQ,
-  MsgType.CLICK_COORDINATE_RESP,
-  MsgType.MULTIPLY_REQ,
-  MsgType.MULTIPLY_RESP,
-];
-const gatewayManager = new GatewayManager(config.lobby, logger, HANDLED_CMDS);
+const gatewayManager = new GatewayManager(config.lobby, logger, clientCmds);
 gatewayManager.createClients();
 
 const clientManager = new ClientManager({ nodeId: config.lobby.nodeId }, logger, gatewayManager);
@@ -68,7 +69,9 @@ for (const client of gatewayManager.getClients()) {
   });
 
   // Business message handlers
-  registerAllHandlers(client, { logger, internalNodeManager });
+  for (const h of handlers) {
+    client.register(h.cmd, h.handler);
+  }
 }
 
 // --- System handlers (SERVICE_REGISTER_RESP) ---

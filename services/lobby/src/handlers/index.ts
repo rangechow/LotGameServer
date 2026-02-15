@@ -1,17 +1,13 @@
-import type { TcpClient } from '../../../../packages/network/src';
-import type { Logger } from '../../../../packages/logger/src';
-import type { InternalNodeManager } from '../../../../packages/internal-node/src';
-import { registerTextHandler } from './text.handler';
-import { registerClickHandler } from './click.handler';
-import { registerMultiplyHandler } from './multiply.handler';
+import type { HandlerDef } from '../../../../packages/handler-registry/src';
+import { MsgType } from '../../../../packages/protocol/src';
+import { textHandler } from './text.handler';
+import { clickHandler } from './click.handler';
+import { multiplyHandler } from './multiply.handler';
 
-export interface HandlerDeps {
-  logger: Logger;
-  internalNodeManager: InternalNodeManager;
-}
-
-export function registerAllHandlers(client: TcpClient, deps: HandlerDeps): void {
-  registerTextHandler(client, deps.logger);
-  registerClickHandler(client, deps.logger);
-  registerMultiplyHandler(client, deps.logger, deps.internalNodeManager);
+export function createAllHandlers(): HandlerDef[] {
+  return [
+    { cmd: MsgType.TEXT_REQ, handler: textHandler },
+    { cmd: MsgType.CLICK_COORDINATE_REQ, handler: clickHandler },
+    { cmd: MsgType.MULTIPLY_REQ, handler: multiplyHandler },
+  ];
 }
