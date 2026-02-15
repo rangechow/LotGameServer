@@ -1,6 +1,6 @@
 import type { Logger } from '../../../../packages/logger/src';
 import {
-  createHeader, encodeProto,
+  createHeader,
 } from '../../../../packages/protocol/src';
 import type { Player } from '../models/player';
 import type { GatewayManager } from '../../../../packages/gateway-client/src';

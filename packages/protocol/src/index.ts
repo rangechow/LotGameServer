@@ -8,12 +8,6 @@ export { encodeHeader, decodeHeader, HeaderError } from './header';
 export { encodeFrame, FrameDecoder } from './frame';
 export type { FrameCallback, FrameErrorCallback } from './frame';
 
-// Protobuf
-export { encodeProto, decodeProto, encodeEmpty, resolveSchema } from './proto';
-
-// Internal message send/receive
-export { sendInternal, receiveInternal } from './message';
-
 // Handler
 export { createHandlerContext } from './handler';
 export type { HandlerContext, MessageHandler, SendFrameFn } from './handler';

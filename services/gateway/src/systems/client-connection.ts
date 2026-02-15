@@ -1,5 +1,5 @@
 import {
-  MsgType, createHeader, encodeEmpty,
+  MsgType, createHeader,
 } from '../../../../packages/protocol/src';
 import type { TcpServer } from '../../../../packages/network/src';
 import type { ServiceRegistry } from '../../../../packages/service-registry/src';
@@ -96,7 +96,7 @@ export class ClientConnection {
     const allPeers = this.registry.getAllPeerIds();
     if (allPeers.length === 0) return;
 
-    const body = encodeEmpty();
+    const body = Buffer.alloc(0);
     const header = createHeader({
       msgType,
       bodyLen: body.length,

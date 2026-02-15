@@ -3,7 +3,8 @@ import type { HandlerContext } from '../../../../packages/protocol/src/handler';
 import type { TcpServer } from '../../../../packages/network/src';
 import {
   MsgType,
-  encodeProto, decodeProto,
+  create, toBinary, fromBinary,
+  ServiceRegisterRequestSchema, ServiceRegisterResponseSchema,
 } from '../../../../packages/protocol/src';
 import { logger, registry, downlinkRouter, peerNodeIds } from '../systems/service-context';
 
@@ -20,14 +21,11 @@ export function serviceRegisterHandler(header: Header, payload: Buffer, ctx: Han
     return;
   }
 
-  const request = decodeProto<{ serviceType: string; serviceId: string; cmds: number[] }>(
-    'ServiceRegisterRequest',
-    payload,
-  );
+  const request = fromBinary(ServiceRegisterRequestSchema, payload);
 
   logger.info(
     `Registration request from peer ${peerId}: serviceType=${request.serviceType}, ` +
-    `serviceId=${request.serviceId}, cmds=[${request.cmds.map((c) => '0x' + c.toString(16)).join(', ')}]`,
+    `serviceId=${request.serviceId}, cmds=[${request.cmds.map((c: number) => '0x' + c.toString(16)).join(', ')}]`,
   );
 
   const result = registry.register(peerId, request);
@@ -53,10 +51,11 @@ export function serviceRegisterHandler(header: Header, payload: Buffer, ctx: Han
   }
 
   // Reply with SERVICE_REGISTER_RESP
-  const respBody = encodeProto('ServiceRegisterResponse', {
+  const respMessage = create(ServiceRegisterResponseSchema, {
     code: result.code,
     message: result.message,
   });
+  const respBody = Buffer.from(toBinary(ServiceRegisterResponseSchema, respMessage));
   ctx.reply(MsgType.SERVICE_REGISTER_RESP, respBody);
 }
 

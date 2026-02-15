@@ -1,5 +1,8 @@
 import { describe, it, expect } from 'vitest';
-import { encodeProto, decodeProto, MsgType } from '../index';
+import {
+  MsgType, create, toBinary, fromBinary,
+  ServiceRegisterRequestSchema, ServiceRegisterResponseSchema,
+} from '../index';
 
 describe('service-internal proto: ServiceRegisterRequest', () => {
   it('encodes and decodes ServiceRegisterRequest', () => {
@@ -9,14 +12,12 @@ describe('service-internal proto: ServiceRegisterRequest', () => {
       cmds: [0x0100, 0x0200, 0x0201],
     };
 
-    const buf = encodeProto('ServiceRegisterRequest', original as unknown as Record<string, unknown>);
+    const msg = create(ServiceRegisterRequestSchema, original);
+    const buf = Buffer.from(toBinary(ServiceRegisterRequestSchema, msg));
     expect(buf).toBeInstanceOf(Buffer);
     expect(buf.length).toBeGreaterThan(0);
 
-    const decoded = decodeProto<{ serviceType: string; serviceId: string; cmds: number[] }>(
-      'ServiceRegisterRequest',
-      buf,
-    );
+    const decoded = fromBinary(ServiceRegisterRequestSchema, buf);
 
     expect(decoded.serviceType).toBe('lobby');
     expect(decoded.serviceId).toBe('lobby-001');
@@ -27,14 +28,12 @@ describe('service-internal proto: ServiceRegisterRequest', () => {
     const original = {
       serviceType: 'chat',
       serviceId: 'chat-001',
-      cmds: [],
+      cmds: [] as number[],
     };
 
-    const buf = encodeProto('ServiceRegisterRequest', original as unknown as Record<string, unknown>);
-    const decoded = decodeProto<{ serviceType: string; serviceId: string; cmds: number[] }>(
-      'ServiceRegisterRequest',
-      buf,
-    );
+    const msg = create(ServiceRegisterRequestSchema, original);
+    const buf = Buffer.from(toBinary(ServiceRegisterRequestSchema, msg));
+    const decoded = fromBinary(ServiceRegisterRequestSchema, buf);
 
     expect(decoded.serviceType).toBe('chat');
     expect(decoded.serviceId).toBe('chat-001');
@@ -50,13 +49,11 @@ describe('service-internal proto: ServiceRegisterResponse', () => {
       message: 'OK',
     };
 
-    const buf = encodeProto('ServiceRegisterResponse', original as unknown as Record<string, unknown>);
+    const msg = create(ServiceRegisterResponseSchema, original);
+    const buf = Buffer.from(toBinary(ServiceRegisterResponseSchema, msg));
     expect(buf).toBeInstanceOf(Buffer);
 
-    const decoded = decodeProto<{ code: number; message: string }>(
-      'ServiceRegisterResponse',
-      buf,
-    );
+    const decoded = fromBinary(ServiceRegisterResponseSchema, buf);
 
     // protobuf-es 默认值（0）也会出现在解码结果中
     expect(decoded.code).toBe(0);
@@ -69,11 +66,9 @@ describe('service-internal proto: ServiceRegisterResponse', () => {
       message: 'Service ID conflict: lobby-001 already registered',
     };
 
-    const buf = encodeProto('ServiceRegisterResponse', original as unknown as Record<string, unknown>);
-    const decoded = decodeProto<{ code: number; message: string }>(
-      'ServiceRegisterResponse',
-      buf,
-    );
+    const msg = create(ServiceRegisterResponseSchema, original);
+    const buf = Buffer.from(toBinary(ServiceRegisterResponseSchema, msg));
+    const decoded = fromBinary(ServiceRegisterResponseSchema, buf);
 
     expect(decoded.code).toBe(1);
     expect(decoded.message).toBe('Service ID conflict: lobby-001 already registered');
@@ -85,11 +80,9 @@ describe('service-internal proto: ServiceRegisterResponse', () => {
       message: 'Cmd 0x0100 already registered by serviceType=lobby',
     };
 
-    const buf = encodeProto('ServiceRegisterResponse', original as unknown as Record<string, unknown>);
-    const decoded = decodeProto<{ code: number; message: string }>(
-      'ServiceRegisterResponse',
-      buf,
-    );
+    const msg = create(ServiceRegisterResponseSchema, original);
+    const buf = Buffer.from(toBinary(ServiceRegisterResponseSchema, msg));
+    const decoded = fromBinary(ServiceRegisterResponseSchema, buf);
 
     expect(decoded.code).toBe(2);
     expect(decoded.message).toBe('Cmd 0x0100 already registered by serviceType=lobby');

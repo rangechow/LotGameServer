@@ -1,7 +1,8 @@
 import { TcpClient } from '../../network/src';
 import {
   MsgType, createHeader,
-  encodeProto, decodeProto,
+  create, toBinary, fromBinary,
+  ServiceRegisterRequestSchema, ServiceRegisterResponseSchema,
 } from '../../protocol/src';
 import type { Logger } from '../../logger/src';
 
@@ -63,11 +64,12 @@ export class GatewayManager {
       // Auto-register on connect (also handles reconnect)
       client.onConnect(() => {
         this.logger.info(`Connected to Gateway ${gw.host}:${gw.port}, sending registration`);
-        const body = encodeProto('ServiceRegisterRequest', {
+        const regMessage = create(ServiceRegisterRequestSchema, {
           serviceType: this.config.serviceType,
           serviceId: this.config.serviceId,
           cmds: this.handledCmds,
         });
+        const body = Buffer.from(toBinary(ServiceRegisterRequestSchema, regMessage));
         const header = createHeader({
           msgType: MsgType.SERVICE_REGISTER_REQ,
           bodyLen: body.length,
@@ -100,7 +102,7 @@ export class GatewayManager {
   registerSystemHandlers(): void {
     for (const client of this.gatewayClients) {
       client.register(MsgType.SERVICE_REGISTER_RESP, (header, payload) => {
-        const resp = decodeProto<{ code: number; message: string }>('ServiceRegisterResponse', payload);
+        const resp = fromBinary(ServiceRegisterResponseSchema, payload);
         if (resp.code === 0) {
           const gatewayNodeId = header.srcId;
           this.gatewayNodeMap.set(gatewayNodeId, client);
