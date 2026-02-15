@@ -19,23 +19,21 @@ export interface Header {
   spanId: bigint;
 }
 
-// --- System message types (0x0000 - 0x00FF) ---
-export const MsgType = {
-  // System
-  CLIENT_CONNECTED: 0x0001,
-  CLIENT_DISCONNECTED: 0x0002,
-  HEARTBEAT: 0x0010,
-  SERVICE_REGISTER_REQ: 0x0020,
-  SERVICE_REGISTER_RESP: 0x0021,
-
-  // Framework (0x0100 - 0x0FFF)
-  TEXT_REQUEST: 0x0100,
-  TEXT_RESPONSE: 0x0101,
-
-  // Binary business messages (0x0200 - 0x02FF)
-  CLICK_COORDINATE_REQUEST: 0x0200,
-  CLICK_COORDINATE_RESPONSE: 0x0201,
+// --- System message types (SS=0x00, T=0, server-internal only) ---
+export const SystemMsgType = {
+  CLIENT_CONNECTED:      0x00000001,
+  CLIENT_DISCONNECTED:   0x00000002,
+  HEARTBEAT:             0x00000010,
+  SERVICE_REGISTER_REQ:  0x00000020,
+  SERVICE_REGISTER_RESP: 0x00000021,
 } as const;
+
+export type SystemMsgTypeValue = (typeof SystemMsgType)[keyof typeof SystemMsgType];
+
+// --- Merged MsgType (system + client-server from game-shared) ---
+import { WsMsgCmd } from '@rangechow/game-protocol';
+
+export const MsgType = { ...SystemMsgType, ...WsMsgCmd } as const;
 
 export type MsgTypeValue = (typeof MsgType)[keyof typeof MsgType];
 

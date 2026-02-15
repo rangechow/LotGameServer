@@ -1,5 +1,5 @@
 // Types and constants
-export { Header, MsgType, MsgTypeValue, Flags, MAGIC, VERSION, HEADER_SIZE, MAX_BODY_SIZE, createHeader } from './types';
+export { Header, MsgType, MsgTypeValue, SystemMsgType, SystemMsgTypeValue, Flags, MAGIC, VERSION, HEADER_SIZE, MAX_BODY_SIZE, createHeader } from './types';
 
 // Header encode/decode
 export { encodeHeader, decodeHeader, HeaderError } from './header';

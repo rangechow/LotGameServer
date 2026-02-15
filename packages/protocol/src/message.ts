@@ -7,10 +7,11 @@
 
 import * as protobuf from 'protobufjs';
 import * as path from 'path';
-import { createHeader, HEADER_SIZE, type Header } from './types';
+import { createHeader, HEADER_SIZE, type Header, SystemMsgType } from './types';
 import { decodeHeader } from './header';
 import { encodeFrame, FrameDecoder } from './frame';
 import { getPackageName, getProtoPath } from './config';
+import { msgCmdToMessageName } from '@rangechow/game-protocol';
 
 // --- Proto root management ---
 
@@ -85,7 +86,7 @@ function getMessageInfo(messageName: string): MessageInfo | null {
 /**
  * Send a message internally (encode protobuf + frame header)
  *
- * @param msgType - Internal MsgType (e.g., MsgType.CLICK_COORDINATE_REQUEST)
+ * @param msgType - Internal MsgType (e.g., MsgType.CLICK_COORDINATE_REQ)
  * @param messageName - Protobuf message name
  * @param payload - Message data
  * @param logicId - Logic ID for the connection
@@ -168,21 +169,27 @@ export function receiveInternal<T = Record<string, unknown>>(
   }
 }
 
+// --- System message name mapping (server-internal only) ---
+const systemMsgTypeToName: Record<number, string> = {
+  [SystemMsgType.CLIENT_CONNECTED]: 'ClientConnected',
+  [SystemMsgType.CLIENT_DISCONNECTED]: 'ClientDisconnected',
+  [SystemMsgType.SERVICE_REGISTER_REQ]: 'ServiceRegisterRequest',
+  [SystemMsgType.SERVICE_REGISTER_RESP]: 'ServiceRegisterResponse',
+};
+
 /**
- * Get message name from internal MsgType
+ * Get message name from internal MsgType.
+ * Uses game-shared msgCmdToMessageName for client-server messages,
+ * and local systemMsgTypeToName for system messages.
  */
 function getMessageNameFromMsgType(msgType: number): string | null {
-  const { MsgType } = require('./types');
-  // Map MsgType to message names
-  const msgTypeToName: Record<number, string> = {
-    [MsgType.TEXT_REQUEST]: 'TextRequest',
-    [MsgType.TEXT_RESPONSE]: 'TextResponse',
-    [MsgType.CLICK_COORDINATE_REQUEST]: 'ClickCoordinateRequest',
-    [MsgType.CLICK_COORDINATE_RESPONSE]: 'ClickCoordinateResponse',
-    [MsgType.CLIENT_CONNECTED]: 'ClientConnected',  // Empty
-    [MsgType.CLIENT_DISCONNECTED]: 'ClientDisconnected',  // Empty
-    [MsgType.SERVICE_REGISTER_REQ]: 'ServiceRegisterRequest',
-    [MsgType.SERVICE_REGISTER_RESP]: 'ServiceRegisterResponse',
-  };
-  return msgTypeToName[msgType] || null;
+  // Check system messages first
+  const systemName = systemMsgTypeToName[msgType];
+  if (systemName) return systemName;
+
+  // Check client-server messages from game-shared
+  const clientServerName = msgCmdToMessageName[msgType];
+  if (clientServerName) return clientServerName;
+
+  return null;
 }

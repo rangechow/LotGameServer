@@ -44,10 +44,12 @@ const gatewayNodeMap = new Map<number, TcpClient>();
 // this service back through the gateway) must be declared so the gateway
 // can register downlink handlers for responses.
 const HANDLED_CMDS = [
-  MsgType.TEXT_REQUEST,
-  MsgType.TEXT_RESPONSE,
-  MsgType.CLICK_COORDINATE_REQUEST,
-  MsgType.CLICK_COORDINATE_RESPONSE,
+  MsgType.TEXT_REQ,
+  MsgType.TEXT_RESP,
+  MsgType.CLICK_COORDINATE_REQ,
+  MsgType.CLICK_COORDINATE_RESP,
+  MsgType.MULTIPLY_REQ,
+  MsgType.MULTIPLY_RESP,
 ];
 
 // --- Shared handler registration ---
@@ -81,23 +83,33 @@ function registerHandlers(client: TcpClient): void {
     logger.info(`Client offline: logicId=${header.logicId} (total: ${onlineClients.size})`);
   });
 
-  // Handle TEXT_REQUEST
-  client.register(MsgType.TEXT_REQUEST, (header, payload, ctx) => {
+  // Handle TEXT_REQ
+  client.register(MsgType.TEXT_REQ, (header, payload, ctx) => {
     const msg = decodeProto<{ text: string }>('TextRequest', payload);
     logger.info(`Request from logicId=${header.logicId}: ${msg.text}`);
 
     const responseText = msg.text === 'hello' ? 'world' : msg.text;
     const responsePayload = encodeProto('TextResponse', { text: responseText });
-    ctx.reply(MsgType.TEXT_RESPONSE, responsePayload);
+    ctx.reply(MsgType.TEXT_RESP, responsePayload);
   });
 
-  // Handle CLICK_COORDINATE_REQUEST
-  client.register(MsgType.CLICK_COORDINATE_REQUEST, (header, payload, ctx) => {
+  // Handle CLICK_COORDINATE_REQ
+  client.register(MsgType.CLICK_COORDINATE_REQ, (header, payload, ctx) => {
     const msg = decodeProto<{ x: number; y: number }>('ClickCoordinateRequest', payload);
     logger.info(`Click from logicId=${header.logicId}: (${msg.x}, ${msg.y})`);
 
     const responsePayload = encodeProto('ClickCoordinateResponse', { ret: 0 });
-    ctx.reply(MsgType.CLICK_COORDINATE_RESPONSE, responsePayload);
+    ctx.reply(MsgType.CLICK_COORDINATE_RESP, responsePayload);
+  });
+
+  // Handle MULTIPLY_REQ
+  client.register(MsgType.MULTIPLY_REQ, (header, payload, ctx) => {
+    const msg = decodeProto<{ value: number }>('MultiplyRequest', payload);
+    logger.info(`Multiply from logicId=${header.logicId}: value=${msg.value}`);
+
+    const result = msg.value * 100;
+    const responsePayload = encodeProto('MultiplyResponse', { result });
+    ctx.reply(MsgType.MULTIPLY_RESP, responsePayload);
   });
 }
 
@@ -164,7 +176,7 @@ export function pushTo(logicId: bigint, text: string): void {
   const payload = encodeProto('TextResponse', { text });
   targetGateway.sendFrame(
     createHeader({
-      msgType: MsgType.TEXT_RESPONSE,
+      msgType: MsgType.TEXT_RESP,
       bodyLen: payload.length,
       logicId,
       srcId: config.lobby.nodeId,
