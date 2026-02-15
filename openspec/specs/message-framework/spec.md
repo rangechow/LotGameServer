@@ -49,3 +49,55 @@
 #### Scenario: 批量注册 handler
 - **WHEN** 调用 `dispatcher.registerAll(handlers)` 传入 handler 数组
 - **THEN** SHALL 遍历注册所有 handler
+
+### Requirement: cmd → Schema 自动注册表
+
+消息框架 MUST 提供 `cmd-schema-registry` 模块，在模块加载时自动建立所有 cmd (number) 到 protobuf-es DescMessage 的映射。注册分两步：
+
+1. 从 game-shared 的 `msgCmdToMessageName` + `msgSchemaMap` 批量注册客户端-服务端消息
+2. 遍历 MsgType 所有 key，通过 `cmdKeyToMessageName(key)` 和本地 Schema 模块自动匹配服务端内部消息
+
+没有 Schema 的控制消息（HEARTBEAT、CLIENT_CONNECTED 等）自动跳过。
+
+#### Scenario: 通过 cmd 获取 Schema
+- **WHEN** 调用 `getSchemaByCmd(cmd)`
+- **THEN** SHALL 返回对应的 DescMessage
+- **WHEN** cmd 没有注册 Schema
+- **THEN** SHALL 抛出错误 `No schema registered for cmd=0x...`
+
+#### Scenario: 检查 cmd 是否有 Schema
+- **WHEN** 调用 `hasCmdSchema(cmd)`
+- **THEN** SHALL 返回布尔值
+
+### Requirement: cmdKeyToMessageName 命名转换
+
+消息框架 MUST 导出 `cmdKeyToMessageName(key)` 函数，将 MsgType UPPER_SNAKE key 转换为 PascalCase protobuf message name。后缀规则：`_REQ`→`Request`、`_RESP`→`Response`、`_NOTIFICATION`→`Notification`、`_EVENT`→`Event`，无匹配后缀返回 null。
+
+#### Scenario: 标准转换
+- **WHEN** `cmdKeyToMessageName('MULTIPLY_REQ')`
+- **THEN** SHALL 返回 `'MultiplyRequest'`
+
+#### Scenario: 无匹配后缀
+- **WHEN** `cmdKeyToMessageName('HEARTBEAT')`
+- **THEN** SHALL 返回 `null`
+
+### Requirement: HandlerContext 提供 protobuf 便捷回复和推送
+
+HandlerContext MUST 新增 `replyProto(msgType, message)` 和 `pushProto(logicId, msgType, message)` 方法，内部通过 `getSchemaByCmd` 自动查找 Schema 并编码。
+
+#### Scenario: handler 通过 replyProto 回复
+- **WHEN** handler 调用 `ctx.replyProto(msgType, message)`
+- **THEN** SHALL 自动编码并调用 `ctx.reply(msgType, payload)` 发送
+
+#### Scenario: handler 通过 pushProto 推送
+- **WHEN** handler 调用 `ctx.pushProto(logicId, msgType, message)`
+- **THEN** SHALL 自动编码并调用 `ctx.push(logicId, msgType, payload)` 发送
+
+### Requirement: MessageRequester 提供 protobuf 便捷请求
+
+MessageRequester MUST 新增 `requestProto(reqCmd, reqMessage, logicId, ...)` 方法。响应 cmd 约定为 reqCmd + 1。
+
+#### Scenario: 发送 protobuf 请求并自动解码响应
+- **WHEN** 调用 `requester.requestProto(reqCmd, reqMessage, logicId)`
+- **THEN** SHALL 自动编码请求、发送、解码响应
+- **AND** SHALL 返回 `{ header, message }`（message 为已解码的 protobuf 对象）

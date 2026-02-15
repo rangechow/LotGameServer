@@ -18,6 +18,9 @@ export { MessageDispatcher } from './dispatcher';
 // Requester
 export { MessageRequester } from './requester';
 
+// Cmd → Schema registry
+export { getSchemaByCmd, hasCmdSchema, cmdKeyToMessageName } from './cmd-schema-registry';
+
 // WS frame codec (client <-> gateway)
 export { WS_MAGIC, WS_VERSION, WS_HEADER_SIZE, WsMsgCmd, MsgKind, encodeWsFrame, decodeWsFrame } from './ws-codec';
 export type { WsFrame, WsMsgCmdValue } from './ws-codec';

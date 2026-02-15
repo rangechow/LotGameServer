@@ -33,9 +33,15 @@ Lobby service 的 handler 注册 SHALL 通过 `createAllHandlers()` 返回 `Hand
 
 #### Scenario: Multiply handler 从 Room 获取随机值
 - **WHEN** 收到 `MULTIPLY_REQ` 消息
-- **THEN** SHALL 通过 service-context 获取 internalNodeManager
-- **AND** SHALL 发送 `GET_RANDOM_VALUE_REQ` 并 await 响应
-- **AND** SHALL 返回 `msg.value * randomValue` 作为 MULTIPLY_RESP
+- **THEN** SHALL 通过 `fromBinary(MultiplyRequestSchema, payload)` 解码入参
+- **AND** SHALL 通过 `internalNodeManager.getRequester('room').requestProto(SystemMsgType.GET_RANDOM_VALUE_REQ, {}, 0n)` 发送内部请求（自动编解码）
+- **AND** SHALL 从 `resp.message.value` 获取已自动解码的随机值
+- **AND** SHALL 通过 `ctx.replyProto(MsgType.MULTIPLY_RESP, { result })` 回复（自动编码）
+
+#### Scenario: 获取随机值失败
+- **WHEN** 内部请求 `GET_RANDOM_VALUE_REQ` 失败
+- **THEN** SHALL 记录错误日志
+- **AND** SHALL 通过 `ctx.replyProto(MsgType.MULTIPLY_RESP, { result: 0 })` 回复默认值
 
 ### Requirement: GatewayManager 使用共享公共包
 

@@ -1,6 +1,8 @@
 import { Header, createHeader } from './types';
 import { encodeFrame } from './frame';
 import type { Logger } from '../../logger/src';
+import { create, toBinary } from '@bufbuild/protobuf';
+import { getSchemaByCmd } from './cmd-schema-registry';
 
 export interface HandlerContext {
   header: Header;
@@ -9,6 +11,10 @@ export interface HandlerContext {
   peerId?: string;
   reply: (msgType: number, payload: Buffer) => void;
   push: (logicId: bigint, msgType: number, payload: Buffer) => void;
+  /** 通过 cmd 自动查找 Schema 进行 protobuf 编码并回复 */
+  replyProto: (msgType: number, message: Record<string, unknown>) => void;
+  /** 通过 cmd 自动查找 Schema 进行 protobuf 编码并推送 */
+  pushProto: (logicId: bigint, msgType: number, message: Record<string, unknown>) => void;
 }
 
 export interface MessageHandler {
@@ -51,6 +57,18 @@ export function createHandlerContext(
         spanId: header.spanId,
       });
       sendFrame(encodeFrame(pushHeader, payload));
+    },
+    replyProto(msgType: number, message: Record<string, unknown>): void {
+      const schema = getSchemaByCmd(msgType);
+      const msg = create(schema, message as any);
+      const payload = Buffer.from(toBinary(schema, msg));
+      this.reply(msgType, payload);
+    },
+    pushProto(logicId: bigint, msgType: number, message: Record<string, unknown>): void {
+      const schema = getSchemaByCmd(msgType);
+      const msg = create(schema, message as any);
+      const payload = Buffer.from(toBinary(schema, msg));
+      this.push(logicId, msgType, payload);
     },
   };
 }

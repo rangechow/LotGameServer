@@ -1,6 +1,8 @@
 import { Header, createHeader } from './types';
 import { encodeFrame } from './frame';
 import { SendFrameFn } from './handler';
+import { create, toBinary, fromBinary } from '@bufbuild/protobuf';
+import { getSchemaByCmd } from './cmd-schema-registry';
 
 interface PendingRequest {
   resolve: (result: { header: Header; payload: Buffer }) => void;
@@ -51,6 +53,31 @@ export class MessageRequester {
 
       this.pending.set(msgId, { resolve, reject, timer });
     });
+  }
+
+  /**
+   * 带自动 protobuf 编解码的请求方法。
+   * 通过 cmd 自动查找 Schema，无需手动传入。
+   * 响应 cmd 约定为 reqCmd + 1。
+   */
+  async requestProto(
+    reqCmd: number,
+    reqMessage: Record<string, unknown>,
+    logicId: bigint,
+    traceId: bigint = 0n,
+    spanId: bigint = 0n,
+    timeout?: number,
+  ): Promise<{ header: Header; message: any }> {
+    const reqSchema = getSchemaByCmd(reqCmd);
+    const msg = create(reqSchema, reqMessage as any);
+    const payload = Buffer.from(toBinary(reqSchema, msg));
+
+    const resp = await this.request(reqCmd, payload, logicId, traceId, spanId, timeout);
+
+    const respSchema = getSchemaByCmd(reqCmd + 1);
+    const message = fromBinary(respSchema, resp.payload);
+
+    return { header: resp.header, message };
   }
 
   handleResponse(header: Header, payload: Buffer): boolean {
