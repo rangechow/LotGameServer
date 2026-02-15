@@ -1,7 +1,7 @@
 import WebSocket from 'ws';
 import { loadConfig, z } from '../packages/config/src';
-import protobuf from 'protobufjs';
-import path from 'path';
+import { create, toBinary, fromBinary } from '@bufbuild/protobuf';
+import { TextRequestSchema, TextResponseSchema } from '../packages/protocol/src/proto/generated/apps/netdemo/client-server/messages_pb';
 import { WS_MAGIC, WS_VERSION, WS_HEADER_SIZE } from '@rangechow/game-protocol';
 
 const configSchema = z.object({
@@ -19,10 +19,7 @@ const ws = new WebSocket(url);
 const TIMEOUT = 10000;
 
 // Load protobuf schema - resolve absolute path
-const protoPath = path.resolve(__dirname, '../packages/protocol/proto/apps/netdemo/client-server/messages.proto');
-const protoRoot = protobuf.loadSync(protoPath);
-const TextRequest = protoRoot.lookupType('netdemomsg.TextRequest');
-const TextResponse = protoRoot.lookupType('netdemomsg.TextResponse');
+// protobuf-es: 使用静态生成的 Schema，无需动态加载
 
 const timer = setTimeout(() => {
   console.error('[test] FAIL: Timeout waiting for response after 10s');
@@ -34,7 +31,8 @@ ws.on('open', () => {
   console.log('[test] ✓ WebSocket connected');
   
   console.log('[test] Sending TextRequest with text="hello"...');
-  const payload = TextRequest.encode({ text: 'hello' }).finish();
+  const msg = create(TextRequestSchema, { text: 'hello' });
+  const payload = toBinary(TextRequestSchema, msg);
   const msgCmd = 0x01100004;  // TEXT_REQ
   const msgId = 1;
   const flag = 0x00;
@@ -104,11 +102,10 @@ ws.on('message', (raw: Buffer | string) => {
   
   if (msgCmd === 0x01100005) { // TEXT_RESP
     try {
-      const response = TextResponse.decode(payload);
-      const responseObj = response.toJSON();
-      console.log(`[test] ✓ Decoded TextResponse: "${responseObj.text}"`);
+      const response = fromBinary(TextResponseSchema, payload);
+      console.log(`[test] ✓ Decoded TextResponse: "${response.text}"`);
       
-      if (responseObj.text === 'world') {
+      if (response.text === 'world') {
         console.log('[test] ======================================================');
         console.log('[test] TEST PASSED!');
         console.log('[test] Text message routing: hello → world ✓');
@@ -117,7 +114,7 @@ ws.on('message', (raw: Buffer | string) => {
         ws.close();
         process.exit(0);
       } else {
-        console.error(`[test] ✗ Expected "world", got "${responseObj.text}"`);
+        console.error(`[test] ✗ Expected "world", got "${response.text}"`);
         ws.close();
         process.exit(1);
       }

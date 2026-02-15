@@ -1,4 +1,3 @@
-import path from 'path';
 import { loadConfig, z } from '../../../packages/config/src';
 import { initLogger, createLogger } from '../../../packages/logger/src';
 import { TcpServer } from '../../../packages/network/src';
@@ -67,9 +66,7 @@ const networkServer = new NetworkServerModule({ transport, codec, eventBus });
 // Initialize protocol registry for WS message codec (client-server proto)
 // ─────────────────────────────────────────────────────────────────────────────
 
-initializeProtocolRegistry({
-  protoPath: path.resolve(__dirname, '../../../packages/protocol/proto/apps/netdemo/client-server/messages.proto'),
-});
+initializeProtocolRegistry();
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Systems

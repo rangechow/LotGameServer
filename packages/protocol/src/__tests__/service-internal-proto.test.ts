@@ -38,8 +38,8 @@ describe('service-internal proto: ServiceRegisterRequest', () => {
 
     expect(decoded.serviceType).toBe('chat');
     expect(decoded.serviceId).toBe('chat-001');
-    // protobufjs omits empty arrays by default; accept either undefined or []
-    expect(decoded.cmds ?? []).toEqual([]);
+    // protobuf-es 默认值字段也会出现在解码结果中，空数组会返回 []
+    expect(decoded.cmds).toEqual([]);
   });
 });
 
@@ -58,8 +58,8 @@ describe('service-internal proto: ServiceRegisterResponse', () => {
       buf,
     );
 
-    // protobufjs omits default values (0) by default
-    expect(decoded.code ?? 0).toBe(0);
+    // protobuf-es 默认值（0）也会出现在解码结果中
+    expect(decoded.code).toBe(0);
     expect(decoded.message).toBe('OK');
   });
 

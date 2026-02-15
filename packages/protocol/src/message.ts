@@ -5,85 +5,11 @@
  * Combines protobuf encoding and server frame encoding into single call
  */
 
-import * as protobuf from 'protobufjs';
-import * as path from 'path';
 import { createHeader, HEADER_SIZE, type Header, SystemMsgType } from './types';
 import { decodeHeader } from './header';
 import { encodeFrame, FrameDecoder } from './frame';
-import { getPackageName, getProtoPath } from './config';
+import { encodeProto, decodeProto } from './proto';
 import { msgCmdToMessageName } from '@rangechow/game-protocol';
-
-// --- Proto root management ---
-
-/** Game-specific proto root (client-server messages) */
-let gameRoot: protobuf.Root | null = null;
-
-/** Service-internal proto root (registration, heartbeat, etc.) */
-let serviceRoot: protobuf.Root | null = null;
-
-/** Package name for service-internal messages */
-const SERVICE_INTERNAL_PACKAGE = 'service_internal';
-
-function getGameRoot(): protobuf.Root {
-  if (!gameRoot) {
-    const protoPath = path.resolve(__dirname, getProtoPath('client-server'));
-    gameRoot = protobuf.loadSync(protoPath);
-  }
-  return gameRoot;
-}
-
-function getServiceRoot(): protobuf.Root {
-  if (!serviceRoot) {
-    const protoPath = path.resolve(__dirname, '../proto/service-internal/messages.proto');
-    serviceRoot = protobuf.loadSync(protoPath);
-  }
-  return serviceRoot;
-}
-
-/**
- * Resolve protobuf message type by name.
- * Service-internal messages (prefixed with SERVICE_INTERNAL_PACKAGE) use the
- * service-internal proto root; all others use the game-specific root.
- */
-function getMessageType(messageName: string): protobuf.Type {
-  const info = getMessageInfo(messageName);
-  if (info) {
-    return info.root.lookupType(`${info.packageName}.${info.shortName}`);
-  }
-  // Default: game-specific
-  const packageName = getPackageName();
-  return getGameRoot().lookupType(`${packageName}.${messageName}`);
-}
-
-/**
- * Metadata about a proto message, including which root and package it belongs to
- */
-interface MessageInfo {
-  root: protobuf.Root;
-  packageName: string;
-  shortName: string;
-}
-
-/**
- * Service-internal message names (without package prefix)
- */
-const SERVICE_INTERNAL_MESSAGES = new Set([
-  'ServiceRegisterRequest',
-  'ServiceRegisterResponse',
-  'GetRandomValueRequest',
-  'GetRandomValueResponse',
-]);
-
-function getMessageInfo(messageName: string): MessageInfo | null {
-  if (SERVICE_INTERNAL_MESSAGES.has(messageName)) {
-    return {
-      root: getServiceRoot(),
-      packageName: SERVICE_INTERNAL_PACKAGE,
-      shortName: messageName,
-    };
-  }
-  return null;
-}
 
 /**
  * Send a message internally (encode protobuf + frame header)
@@ -102,15 +28,8 @@ export function sendInternal<T = Record<string, unknown>>(
   logicId: bigint,
   sendFrameFn?: (header: Header, body: Buffer) => void
 ): Buffer {
-  const MessageType = getMessageType(messageName);
-
-  // Verify and serialize protobuf
-  const errMsg = MessageType.verify(payload as any);
-  if (errMsg) {
-    throw new Error(`Proto encode error for ${messageName}: ${errMsg}`);
-  }
-  const message = MessageType.create(payload as any);
-  const body = Buffer.from(MessageType.encode(message).finish());
+  // 使用 proto.ts 的 encodeProto
+  const body = encodeProto(messageName, payload as unknown as Record<string, unknown>);
 
   // Create header with server frame format
   const header = createHeader({
@@ -160,9 +79,8 @@ export function receiveInternal<T = Record<string, unknown>>(
 
     // Decode body as protobuf
     const body = frame.slice(HEADER_SIZE, HEADER_SIZE + decodedHeader.bodyLen);
-    const MessageType = getMessageType(messageName);
-    const message = MessageType.decode(body);
-    const payload = MessageType.toObject(message) as T;
+    // 使用 proto.ts 的 decodeProto
+    const payload = decodeProto<T>(messageName, body);
 
     return { header: decodedHeader, body, payload, messageName };
   } catch (err) {

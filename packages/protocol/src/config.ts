@@ -41,15 +41,3 @@ export function getGameId(): string {
 export function getPackageName(): string {
   return `${getGameId()}msg`;
 }
-
-/**
- * Get the proto path for the current game and category
- *
- * @param category - The category ('client-server' or 'internal')
- * @returns The proto path relative to the protocol package
- */
-export function getProtoPath(category: 'client-server' | 'internal' = 'client-server'): string {
-  const gameId = getGameId();
-  const categoryPath = category === 'client-server' ? 'client-server' : 'internal';
-  return `../proto/apps/${gameId}/${categoryPath}/messages.proto`;
-}

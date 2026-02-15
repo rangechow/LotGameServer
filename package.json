@@ -14,6 +14,8 @@
     "start:logsvr": "npx ts-node --project tsconfig.json services/logsvr/src/index.ts"
   },
   "devDependencies": {
+    "@bufbuild/buf": "^1.65.0",
+    "@bufbuild/protoc-gen-es": "^2.11.0",
     "@types/node": "^22.0.0",
     "@types/ws": "^8.18.1",
     "ts-node": "^10.9.2",
@@ -21,11 +23,11 @@
     "vitest": "^4.0.18"
   },
   "dependencies": {
+    "@bufbuild/protobuf": "^2.11.0",
     "@rangechow/game-events": "file:../game-shared/packages/game-events",
     "@rangechow/game-protocol": "file:../game-shared/packages/game-protocol",
     "@rangechow/network": "file:../game-shared/packages/network",
     "@rangechow/protocol": "file:../game-shared/packages/protocol",
-    "protobufjs": "^8.0.0",
     "ws": "^8.19.0",
     "zod": "^4.3.6"
   }
