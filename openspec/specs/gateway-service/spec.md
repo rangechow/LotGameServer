@@ -1,26 +1,126 @@
-## ADDED Requirements
-
 ### Requirement: Gateway 集成生命周期管理
-Gateway MUST 在启动时创建 Lifecycle 实例并注册退出钩子，确保收到退出信号时按序清理资源。
+Gateway MUST 在启动时创建 Lifecycle 实例并注册退出钩子，确保收到退出信号时按序清理资源。退出钩子 SHALL 通过各 system 的清理方法执行。
 
 #### Scenario: 启动时安装生命周期管理
 - **WHEN** Gateway 服务启动
 - **THEN** SHALL 创建 Lifecycle 实例，注册退出钩子，调用 `install()` 安装信号和异常处理
 
+#### Scenario: 优雅关闭通过 system 清理
+- **WHEN** 优雅退出流程触发
+- **THEN** SHALL 调用 ClientConnection system 的清理方法关闭 WebSocket 服务
+- **AND** SHALL 调用内部 TcpServer 的 stop() 方法关闭后端连接
+
 ### Requirement: Gateway 退出时关闭 WebSocket 服务
-Gateway MUST 在退出钩子中关闭 WebSocket 服务器，对所有已连接客户端发送标准关闭帧。
+Gateway MUST 在退出钩子中通过 ClientConnection system 关闭 WebSocket 服务器。
 
 #### Scenario: 优雅关闭 WebSocket 连接
 - **WHEN** 优雅退出流程触发
-- **THEN** SHALL 对每个已连接的 WebSocket 调用 `ws.close(1001, 'server shutting down')`，然后关闭 WebSocketServer
+- **THEN** SHALL 通过 ClientConnection system 关闭 NetworkServerModule
 
 #### Scenario: 客户端收到关闭原因
 - **WHEN** Gateway 执行优雅退出
 - **THEN** 客户端 SHALL 收到 WebSocket close frame，状态码为 1001（Going Away）
 
 ### Requirement: Gateway 退出时断开 TCP 客户端
-Gateway MUST 在退出钩子中断开到 Lobby 的 TCP 连接。
+Gateway MUST 在退出钩子中关闭内部 TcpServer。
 
-#### Scenario: 断开 Lobby 连接
+#### Scenario: 关闭内部 TcpServer
 - **WHEN** 优雅退出流程触发
-- **THEN** SHALL 调用 `lobbyClient.disconnect()` 断开 TCP 连接并阻止自动重连
+- **THEN** SHALL 调用 `internalServer.stop()` 断开所有后端服务连接
+
+### Requirement: ClientConnection system 管理客户端连接
+
+ClientConnection SHALL 作为 Gateway 的服务级单例 system，封装所有客户端连接管理逻辑：
+
+- logicId 分配（自增 bigint）
+- connectionId ↔ logicId 双向映射
+- 客户端连接/断开事件处理
+- 广播客户端生命周期事件（CLIENT_CONNECTED / CLIENT_DISCONNECTED）到所有后端服务
+- 提供 connId↔logicId 查询方法
+
+#### Scenario: 客户端连接时分配 logicId
+- **WHEN** 新 WebSocket 客户端连接
+- **THEN** SHALL 分配一个自增 logicId
+- **AND** SHALL 建立 connectionId ↔ logicId 双向映射
+
+#### Scenario: 客户端断开时清理映射
+- **WHEN** WebSocket 客户端断开
+- **THEN** SHALL 从双向映射中移除该客户端
+
+#### Scenario: 广播客户端生命周期事件
+- **WHEN** 客户端连接或断开
+- **THEN** SHALL 向所有已注册后端服务发送 CLIENT_CONNECTED 或 CLIENT_DISCONNECTED 消息
+
+#### Scenario: 查询 logicId
+- **WHEN** 调用 `getLogicId(connectionId)`
+- **THEN** SHALL 返回对应的 logicId，若不存在返回 undefined
+
+#### Scenario: 查询 connectionId
+- **WHEN** 调用 `getConnectionId(logicId)`
+- **THEN** SHALL 返回对应的 connectionId，若不存在返回 undefined
+
+### Requirement: UplinkRouter system 处理上行路由
+
+UplinkRouter SHALL 作为 Gateway 的服务级单例 system，负责将客户端 WebSocket 消息路由到后端服务：
+
+- 监听 WS transport 的 message 事件
+- 解码 WS frame 提取 msgCmd 和 body
+- 通过 ServiceRegistry 查找目标服务类型
+- 通过一致性哈希选择后端实例
+- 封装为内部 TCP frame 发送
+
+#### Scenario: 上行消息路由
+- **WHEN** 收到客户端 WebSocket 消息
+- **THEN** SHALL 解码 WS frame
+- **AND** SHALL 通过 ServiceRegistry 查找该 cmd 对应的服务类型
+- **AND** SHALL 通过一致性哈希选择后端实例
+- **AND** SHALL 封装为内部 TCP frame 发送到选中的后端
+
+#### Scenario: 未知 cmd 丢弃
+- **WHEN** 收到的 cmd 没有对应的已注册服务类型
+- **THEN** SHALL 打印警告日志并丢弃消息
+
+### Requirement: DownlinkRouter system 处理下行路由
+
+DownlinkRouter SHALL 作为 Gateway 的服务级单例 system，负责将后端服务响应路由回客户端：
+
+- 为已注册的 cmd 注册内部 TCP handler
+- 将后端响应编码为 WS frame 发送到客户端
+
+#### Scenario: 下行消息路由
+- **WHEN** 收到后端服务的响应消息
+- **THEN** SHALL 验证 destId 匹配本网关 nodeId
+- **AND** SHALL 通过 ClientConnection 查找目标客户端 connectionId
+- **AND** SHALL 编码为 WS frame 发送
+
+#### Scenario: 注册下行 handler
+- **WHEN** 后端服务注册并声明 cmds
+- **THEN** SHALL 为每个 cmd 注册内部 TCP downlink handler
+
+### Requirement: ServiceRegister handler 处理服务注册
+
+SERVICE_REGISTER_REQ 的处理 SHALL 封装在独立的 handler 文件中：
+
+- 解包注册请求
+- 调用 ServiceRegistry 注册
+- 管理注册超时（连接后未注册则断开）
+- 注册成功后通知 DownlinkRouter 注册 downlink handler
+- 回复 SERVICE_REGISTER_RESP
+
+#### Scenario: 处理注册请求
+- **WHEN** 收到 SERVICE_REGISTER_REQ
+- **THEN** SHALL 调用 ServiceRegistry.register()
+- **AND** SHALL 回复 SERVICE_REGISTER_RESP
+
+#### Scenario: 注册超时
+- **WHEN** 后端服务连接后超过指定时间未发送 SERVICE_REGISTER_REQ
+- **THEN** SHALL 强制断开该连接
+
+### Requirement: ClientSession 数据模型
+
+ClientSession SHALL 定义在 `models/client-session.ts` 中，作为客户端连接的数据结构。
+
+#### Scenario: ClientSession 数据字段
+- **WHEN** 创建 ClientSession 记录
+- **THEN** SHALL 包含 `connectionId: string` 字段
+- **AND** SHALL 包含 `logicId: bigint` 字段
