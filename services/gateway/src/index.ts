@@ -1,15 +1,14 @@
-import { WebSocketServer, WebSocket } from 'ws';
 import path from 'path';
 import { loadConfig, z } from '../../../packages/config/src';
 import { initLogger, createLogger, runWithTrace } from '../../../packages/logger/src';
 import {
   MsgType, createHeader,
   encodeProto, decodeProto, encodeEmpty,
-  decodeWsFrame,
 } from '../../../packages/protocol/src';
 import { TcpClient } from '../../../packages/network/src';
 import { Lifecycle } from '../../../packages/lifecycle/src';
-import { initializeProtocolRegistry, createMsg, send as sendWs, WsMsgCmd, MsgKind } from '@rangechow/game-protocol';
+import { initializeProtocolRegistry, WsMsgCmd, GameProtocolCodec } from '@rangechow/game-protocol';
+import { NetworkServerModule, WebSocketServerTransport, EventEmitter } from '@rangechow/network/server';
 
 // --- Config ---
 const configSchema = z.object({
@@ -31,9 +30,10 @@ initLogger({ udpPort: config.logsvr.udpPort });
 const logger = createLogger('gateway', config.gateway.logLevel);
 
 // --- Client connection management ---
+// connectionId (string from NetworkServerModule) ↔ logicId (bigint for lobby TCP)
 let nextLogicId = 1n;
-const clientsByLogicId = new Map<bigint, WebSocket>();
-const logicIdByWs = new Map<WebSocket, bigint>();
+const logicIdByConnId = new Map<string, bigint>();
+const connIdByLogicId = new Map<bigint, string>();
 
 function allocLogicId(): bigint {
   return nextLogicId++;
@@ -46,41 +46,45 @@ const lobbyClient = new TcpClient({
   logger,
 });
 
+// --- NetworkServerModule setup ---
+const transport = new WebSocketServerTransport();
+const codec = new GameProtocolCodec();
+const eventBus = new EventEmitter();
+const networkServer = new NetworkServerModule({ transport, codec, eventBus });
+
 // Handle TextResponse from Lobby
 lobbyClient.register(MsgType.TEXT_RESPONSE, (header, payload) => {
-  const ws = clientsByLogicId.get(header.logicId);
-  if (ws && ws.readyState === WebSocket.OPEN) {
+  const connId = connIdByLogicId.get(header.logicId);
+  if (connId) {
     const msg = decodeProto<{ text: string }>('TextResponse', payload);
-    ws.send(msg.text);
+    // TextResponse is plain text, send directly via transport
+    transport.send(connId, msg.text);
   } else {
     logger.warn(`logicId ${header.logicId} not found, dropping response`);
   }
 });
 
-// Handle ClickCoordinateResponse from Lobby → create message and encode using new API → send binary to client
+// Handle ClickCoordinateResponse from Lobby → send via NetworkServerModule
 lobbyClient.register(MsgType.CLICK_COORDINATE_RESPONSE, (header, payload) => {
-  const ws = clientsByLogicId.get(header.logicId);
-  if (ws && ws.readyState === WebSocket.OPEN) {
+  const connId = connIdByLogicId.get(header.logicId);
+  if (connId) {
     const response = decodeProto<{ ret: number }>('ClickCoordinateResponse', payload);
-    const wsFrame = sendWs(createMsg('ClickCoordinateResponse', response), MsgKind.Response);
-    ws.send(wsFrame);
+    networkServer.sendTo(connId, WsMsgCmd.CLICK_COORDINATE_RESP, response);
   } else {
     logger.warn(`logicId ${header.logicId} not found, dropping click response`);
   }
 });
 
-// --- WebSocket server ---
-const wss = new WebSocketServer({ port: config.gateway.wsPort });
-
-wss.on('listening', () => {
+// --- Connection / disconnection events ---
+networkServer.on('listening', () => {
   logger.info(`WebSocket server listening on port ${config.gateway.wsPort}`);
 });
 
-wss.on('connection', (ws: WebSocket) => {
+networkServer.on('connection', (connectionId: string) => {
   const logicId = allocLogicId();
-  clientsByLogicId.set(logicId, ws);
-  logicIdByWs.set(ws, logicId);
-  logger.info(`Client connected: logicId=${logicId}`);
+  logicIdByConnId.set(connectionId, logicId);
+  connIdByLogicId.set(logicId, connectionId);
+  logger.info(`Client connected: connId=${connectionId}, logicId=${logicId}`);
 
   // Notify Lobby: client connected
   const connPayload = encodeEmpty();
@@ -88,59 +92,46 @@ wss.on('connection', (ws: WebSocket) => {
     createHeader({ msgType: MsgType.CLIENT_CONNECTED, bodyLen: connPayload.length, logicId }),
     connPayload,
   );
+});
 
-  ws.on('message', (raw: Buffer | string, isBinary: boolean) => {
-    const traceId = BigInt(Math.floor(Math.random() * Number.MAX_SAFE_INTEGER));
-
-    if (isBinary && Buffer.isBuffer(raw)) {
-      // Binary message: decode shared WS frame
-      runWithTrace(traceId.toString(16), 'gw-recv-bin', () => {
-        try {
-          const frame = decodeWsFrame(raw);
-          logger.debug(`Binary frame from logicId=${logicId}: msgCmd=0x${frame.msgCmd.toString(16)}, bodyLen=${frame.body.length}`);
-
-          if (frame.msgCmd === WsMsgCmd.CLICK_COORDINATE_REQ) {
-            // Forward proto payload to Lobby as CLICK_COORDINATE_REQUEST
-            const bodyBuf = Buffer.from(frame.body);
-            lobbyClient.sendFrame(
-              createHeader({ msgType: MsgType.CLICK_COORDINATE_REQUEST, bodyLen: bodyBuf.length, logicId, traceId }),
-              bodyBuf,
-            );
-          } else {
-            logger.warn(`Unknown WS binary msgCmd: 0x${frame.msgCmd.toString(16)}`);
-          }
-        } catch (err) {
-          logger.error(`Failed to decode WS frame from logicId=${logicId}: ${(err as Error).message}`);
-        }
-      });
-    } else {
-      // Text message: original TextRequest logic
-      const text = typeof raw === 'string' ? raw : raw.toString('utf-8');
-      runWithTrace(traceId.toString(16), 'gw-recv', () => {
-        logger.debug(`Received from logicId=${logicId}: ${text}`);
-        const payload = encodeProto('TextRequest', { text });
-        lobbyClient.sendFrame(
-          createHeader({ msgType: MsgType.TEXT_REQUEST, bodyLen: payload.length, logicId, traceId }),
-          payload,
-        );
-      });
-    }
-  });
-
-  ws.on('close', () => {
-    clientsByLogicId.delete(logicId);
-    logicIdByWs.delete(ws);
-    logger.info(`Client disconnected: logicId=${logicId}`);
+networkServer.on('disconnection', (connectionId: string, code: number, reason: string) => {
+  const logicId = logicIdByConnId.get(connectionId);
+  if (logicId !== undefined) {
+    logicIdByConnId.delete(connectionId);
+    connIdByLogicId.delete(logicId);
+    logger.info(`Client disconnected: connId=${connectionId}, logicId=${logicId}`);
 
     const discPayload = encodeEmpty();
     lobbyClient.sendFrame(
       createHeader({ msgType: MsgType.CLIENT_DISCONNECTED, bodyLen: discPayload.length, logicId }),
       discPayload,
     );
-  });
+  }
+});
 
-  ws.on('error', (err) => {
-    logger.error(`WebSocket error for logicId=${logicId}: ${err.message}`);
+networkServer.on('error', (error: Error) => {
+  logger.error(`WebSocket server error: ${error.message}`);
+});
+
+// --- Message handler: ClickCoordinateRequest ---
+networkServer.onMessage(WsMsgCmd.CLICK_COORDINATE_REQ, (connectionId, msgId, payload) => {
+  const logicId = logicIdByConnId.get(connectionId);
+  if (logicId === undefined) {
+    logger.warn(`Unknown connectionId=${connectionId}, dropping message`);
+    return;
+  }
+
+  const traceId = BigInt(Math.floor(Math.random() * Number.MAX_SAFE_INTEGER));
+
+  runWithTrace(traceId.toString(16), 'gw-recv-bin', () => {
+    logger.debug(`ClickCoordinateReq from connId=${connectionId}, logicId=${logicId}`);
+
+    // Re-encode the decoded payload to protobuf bytes for lobby forwarding
+    const bodyBuf = encodeProto('ClickCoordinateRequest', payload);
+    lobbyClient.sendFrame(
+      createHeader({ msgType: MsgType.CLICK_COORDINATE_REQUEST, bodyLen: bodyBuf.length, logicId, traceId }),
+      bodyBuf,
+    );
   });
 });
 
@@ -151,16 +142,12 @@ initializeProtocolRegistry({
 });
 
 lobbyClient.connect();
+networkServer.listen(config.gateway.wsPort);
 logger.info('Gateway service starting...');
 
 // --- Lifecycle ---
 const lifecycle = new Lifecycle({ logger });
 lifecycle.onShutdown('logger', () => logger.close());
 lifecycle.onShutdown('lobby-client', () => lobbyClient.disconnect());
-lifecycle.onShutdown('websocket', () => {
-  return new Promise<void>((resolve) => {
-    wss.clients.forEach((ws) => ws.close(1001, 'server shutting down'));
-    wss.close(() => resolve());
-  });
-});
+lifecycle.onShutdown('websocket', () => networkServer.close());
 lifecycle.install();

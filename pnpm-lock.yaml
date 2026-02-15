@@ -8,9 +8,18 @@ importers:
 
   .:
     dependencies:
+      '@rangechow/game-events':
+        specifier: file:../game-shared/packages/game-events
+        version: file:../game-shared/packages/game-events
       '@rangechow/game-protocol':
         specifier: file:../game-shared/packages/game-protocol
-        version: file:../game-shared/packages/game-protocol
+        version: file:../game-shared/packages/game-protocol(@rangechow/game-events@file:../game-shared/packages/game-events)(@rangechow/protocol@file:../game-shared/packages/protocol(@rangechow/game-events@file:../game-shared/packages/game-events))
+      '@rangechow/network':
+        specifier: file:../game-shared/packages/network
+        version: file:../game-shared/packages/network(@rangechow/game-events@file:../game-shared/packages/game-events)(@rangechow/protocol@file:../game-shared/packages/protocol(@rangechow/game-events@file:../game-shared/packages/game-events))
+      '@rangechow/protocol':
+        specifier: file:../game-shared/packages/protocol
+        version: file:../game-shared/packages/protocol(@rangechow/game-events@file:../game-shared/packages/game-events)
       protobufjs:
         specifier: ^8.0.0
         version: 8.0.0
@@ -239,8 +248,25 @@ packages:
   '@protobufjs/utf8@1.1.0':
     resolution: {integrity: sha512-Vvn3zZrhQZkkBE8LSuW3em98c0FwgO4nxzv6OdSxPKJIEKY2bGbHn+mhGIPerzI4twdxaP8/0+06HBpwf345Lw==}
 
+  '@rangechow/game-events@file:../game-shared/packages/game-events':
+    resolution: {directory: ../game-shared/packages/game-events, type: directory}
+
   '@rangechow/game-protocol@file:../game-shared/packages/game-protocol':
     resolution: {directory: ../game-shared/packages/game-protocol, type: directory}
+    peerDependencies:
+      '@rangechow/game-events': workspace:*
+      '@rangechow/protocol': workspace:*
+
+  '@rangechow/network@file:../game-shared/packages/network':
+    resolution: {directory: ../game-shared/packages/network, type: directory}
+    peerDependencies:
+      '@rangechow/game-events': workspace:*
+      '@rangechow/protocol': workspace:*
+
+  '@rangechow/protocol@file:../game-shared/packages/protocol':
+    resolution: {directory: ../game-shared/packages/protocol, type: directory}
+    peerDependencies:
+      '@rangechow/game-events': workspace:*
 
   '@rollup/rollup-android-arm-eabi@4.57.1':
     resolution: {integrity: sha512-A6ehUVSiSaaliTxai040ZpZ2zTevHYbvu/lDoeAteHI8QnaosIzm4qwtezfRg1jOYaUmnzLX1AOD6Z+UJjtifg==}
@@ -802,7 +828,26 @@ snapshots:
 
   '@protobufjs/utf8@1.1.0': {}
 
-  '@rangechow/game-protocol@file:../game-shared/packages/game-protocol': {}
+  '@rangechow/game-events@file:../game-shared/packages/game-events': {}
+
+  '@rangechow/game-protocol@file:../game-shared/packages/game-protocol(@rangechow/game-events@file:../game-shared/packages/game-events)(@rangechow/protocol@file:../game-shared/packages/protocol(@rangechow/game-events@file:../game-shared/packages/game-events))':
+    dependencies:
+      '@rangechow/game-events': file:../game-shared/packages/game-events
+      '@rangechow/protocol': file:../game-shared/packages/protocol(@rangechow/game-events@file:../game-shared/packages/game-events)
+      protobufjs: 8.0.0
+
+  '@rangechow/network@file:../game-shared/packages/network(@rangechow/game-events@file:../game-shared/packages/game-events)(@rangechow/protocol@file:../game-shared/packages/protocol(@rangechow/game-events@file:../game-shared/packages/game-events))':
+    dependencies:
+      '@rangechow/game-events': file:../game-shared/packages/game-events
+      '@rangechow/protocol': file:../game-shared/packages/protocol(@rangechow/game-events@file:../game-shared/packages/game-events)
+      ws: 8.19.0
+    transitivePeerDependencies:
+      - bufferutil
+      - utf-8-validate
+
+  '@rangechow/protocol@file:../game-shared/packages/protocol(@rangechow/game-events@file:../game-shared/packages/game-events)':
+    dependencies:
+      '@rangechow/game-events': file:../game-shared/packages/game-events
 
   '@rollup/rollup-android-arm-eabi@4.57.1':
     optional: true

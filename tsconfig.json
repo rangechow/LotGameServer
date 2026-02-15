@@ -20,7 +20,8 @@
       "@utils/*": ["utils/*"],
       "@services/*": ["services/*"],
       "@configs/*": ["configs/*"],
-      "@rangechow/game-protocol": ["../game-shared/packages/game-protocol/dist/cjs"]
+      "@rangechow/game-protocol": ["../game-shared/packages/game-protocol/dist/cjs"],
+      "@rangechow/network/server": ["../game-shared/packages/network/dist/cjs/server"]
     }
   },
   "include": [
