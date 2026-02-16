@@ -48,4 +48,8 @@ export type {
   GetRandomValueRequest, GetRandomValueResponse,
 } from './proto/generated/service-internal/messages_pb';
 
+// Models: PlayerData for database persistence
+export { PlayerDataSchema } from './proto/generated/models/player_pb';
+export type { PlayerData } from './proto/generated/models/player_pb';
+
 export { create, toBinary, fromBinary } from '@bufbuild/protobuf';

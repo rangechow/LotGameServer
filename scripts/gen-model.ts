@@ -8,7 +8,7 @@
  *   npx ts-node scripts/gen-model.ts <protoFile> <messageName> <outputPath>
  *
  * 示例:
- *   npx ts-node scripts/gen-model.ts proto/models/player.proto PlayerData services/lobby/src/models/player.ts
+ *   npx ts-node scripts/gen-model.ts packages/protocol/proto/models/player.proto PlayerData services/lobby/src/models/player.ts
  *
  * 生成的类包含:
  *   - data: protobuf 持久化数据对象
@@ -141,11 +141,10 @@ function generateModel(msg: ProtoMessage, outputPath: string): string {
   const schemaName = `${msg.name}Schema`;
 
   // 计算 proto generated 文件的相对导入路径
-  const outputDir = path.dirname(path.resolve(outputPath));
-  const generatedDir = path.resolve(__dirname, '..', 'packages/database/src/proto/generated');
-  const protoRelImport = path
-    .relative(outputDir, path.join(generatedDir, path.dirname(msg.protoFile), path.basename(msg.protoFile, '.proto') + '_pb'))
-    .replace(/\\/g, '/');
+  // proto 文件现在位于 packages/protocol/proto/models/
+  // 生成的文件在 packages/protocol/src/proto/generated/models/
+  // 从本地 @packages/protocol 包导入
+  const protoRelImport = '@packages/protocol/src/index';
 
   // 生成 getter 代码
   const getters = msg.fields
@@ -227,7 +226,7 @@ function main(): void {
   outputPath    输出 .ts 文件路径（相对于项目根目录）
 
 示例:
-  npx ts-node scripts/gen-model.ts proto/models/player.proto PlayerData services/lobby/src/models/player.ts
+  npx ts-node scripts/gen-model.ts packages/protocol/proto/models/player.proto PlayerData services/lobby/src/models/player.ts
 
 生成规则:
   - 类名 = message 名称去掉 Data 后缀（PlayerData -> Player）

@@ -14,7 +14,7 @@
     "start:logsvr": "npx ts-node --project tsconfig.json services/logsvr/src/index.ts",
     "start:perfsvr": "npx ts-node --project tsconfig.json services/perfsvr/src/index.ts",
     "bench:click": "npx ts-node --project tsconfig.json scripts/bench-click.ts",
-    "proto:gen": "cd proto && npx buf generate",
+"proto:gen": "cd packages/protocol && npx buf generate",
     "gen:model": "npx ts-node --project tsconfig.json scripts/gen-model.ts",
     "db:generate": "npx drizzle-kit generate",
     "db:migrate": "npx ts-node --project tsconfig.json packages/database/src/migrate.ts",

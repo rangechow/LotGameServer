@@ -42,6 +42,7 @@ export class ClientManager {
   addClient(logicId: bigint, gatewayNodeId: number): void {
     const player = Player.create({ logicId, gatewayNodeId });
     this.players.set(logicId, player);
+    this.logger.debug(__LOGSITE__, `玩家上线: logicId=${logicId}, gatewayNodeId=${gatewayNodeId}`);
     // 异步持久化到数据库，不阻塞主流程
     if (this.database) {
       this.upsertPlayer(player).catch((err) => {
@@ -53,6 +54,7 @@ export class ClientManager {
   /** 异步 upsert 玩家记录到数据库（KV 模式：id + protobuf bytes） */
   private async upsertPlayer(player: Player): Promise<void> {
     const data = player.toBytes();
+    this.logger.debug(__LOGSITE__, `写入玩家数据: logicId=${player.logicId}, dataLen=${data.length} bytes`);
     await this.database!.db
       .insert(players)
       .values({
@@ -70,6 +72,7 @@ export class ClientManager {
   /** 移除客户端下线记录。如果有数据库实例则异步从数据库删除。 */
   removeClient(logicId: bigint): void {
     this.players.delete(logicId);
+    this.logger.debug(__LOGSITE__, `玩家下线: logicId=${logicId}`);
     // 异步从数据库删除，不阻塞主流程
     if (this.database) {
       this.deletePlayer(logicId).catch((err) => {
@@ -80,6 +83,7 @@ export class ClientManager {
 
   /** 异步从数据库删除玩家记录 */
   private async deletePlayer(logicId: bigint): Promise<void> {
+    this.logger.debug(__LOGSITE__, `从数据库删除玩家数据: logicId=${logicId}`);
     await this.database!.db
       .delete(players)
       .where(eq(players.id, logicId));

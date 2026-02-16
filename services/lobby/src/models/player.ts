@@ -1,5 +1,5 @@
 import { create, toBinary, fromBinary, type MessageInitShape } from '@bufbuild/protobuf';
-import { PlayerDataSchema, type PlayerData } from '../../../../packages/database/src/proto/generated/models/player_pb';
+import { PlayerDataSchema, type PlayerData } from '@packages/protocol/src/index';
 
 /**
  * Player 类 — 包装 protobuf 生成的 PlayerData

@@ -86,7 +86,7 @@ message PlayerData {
 npm run proto:gen
 ```
 
-生成的 TypeScript 类型文件位于 `packages/database/src/proto/generated/`。
+生成的 TypeScript 类型文件位于 `packages/protocol/src/proto/generated/`。
 
 ### Model 类生成器
 
@@ -96,7 +96,7 @@ npm run proto:gen
 npm run gen:model -- <protoFile> <messageName> <outputPath>
 
 # 示例：根据 PlayerData 生成 Player 类
-npm run gen:model -- proto/models/player.proto PlayerData services/lobby/src/models/player.ts
+npm run gen:model -- packages/protocol/proto/models/player.proto PlayerData services/lobby/src/models/player.ts
 ```
 
 生成的 Model 类结构：
@@ -117,13 +117,13 @@ export class Player {
 
 ```bash
 # 1. 创建 proto 定义
-vi proto/models/<name>.proto
+vi packages/protocol/proto/models/<name>.proto
 
 # 2. 生成 protobuf TypeScript 类型
 npm run proto:gen
 
 # 3. 自动生成 Model class
-npm run gen:model -- proto/models/<name>.proto <MessageName> services/<svc>/src/models/<name>.ts
+npm run gen:model -- packages/protocol/proto/models/<name>.proto <MessageName> services/<svc>/src/models/<name>.ts
 
 # 4. 在生成的文件中添加临时字段和业务方法（按需）
 ```
