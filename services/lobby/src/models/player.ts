@@ -49,4 +49,17 @@ export class Player {
   isOnGateway(nodeId: number): boolean {
     return this.data.gatewayNodeId === nodeId;
   }
+
+  /** 判断玩家是否在线（gatewayNodeId > 0 表示在线） */
+  isOnline(): boolean {
+    return this.data.gatewayNodeId > 0;
+  }
+
+  /** 创建一个离线版本的 Player 实例（gatewayNodeId = 0） */
+  setOffline(): Player {
+    return new Player({
+      ...this.data,
+      gatewayNodeId: 0,
+    });
+  }
 }
