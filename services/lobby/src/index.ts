@@ -1,5 +1,6 @@
-import { loadConfig, z } from '../../../packages/config/src';
+import { loadConfig, z, DbConfigSchema } from '../../../packages/config/src';
 import { initLogger, createLogger } from '../../../packages/logger/src';
+import { createDatabase, type Database } from '../../../packages/database/src';
 import { MsgType, SystemMsgType } from '../../../packages/protocol/src';
 import { Lifecycle } from '../../../packages/lifecycle/src';
 import { InternalNodeManager } from '../../../packages/internal-node/src';
@@ -34,6 +35,7 @@ const configSchema = z.object({
     udpPort: z.number().int().min(1).max(65535),
     httpPort: z.number().int().min(1).max(65535),
   }).optional(),
+  db: DbConfigSchema.optional(),
 });
 
 const config = loadConfig(configSchema);
@@ -58,11 +60,18 @@ const rawHandlers = createAllHandlers();
 const handlers = wrapHandlers(rawHandlers, perfMonitor);
 const clientCmds = extractClientCmds(handlers);
 
+// --- Database（可选） ---
+let database: Database | undefined;
+if (config.db) {
+  database = createDatabase(config.db);
+  logger.info(__LOGSITE__, `数据库连接已初始化: ${config.db.host}:${config.db.port}/${config.db.database}`);
+}
+
 // --- Systems ---
 const gatewayManager = new GatewayManager(config.lobby, logger, clientCmds);
 gatewayManager.createClients();
 
-const clientManager = new ClientManager({ nodeId: config.lobby.nodeId }, logger, gatewayManager);
+const clientManager = new ClientManager({ nodeId: config.lobby.nodeId }, logger, gatewayManager, database);
 
 // --- Register handlers on each gateway client ---
 for (const client of gatewayManager.getClients()) {
@@ -117,4 +126,10 @@ lifecycle.onShutdown('gateway-clients', () => {
   gatewayManager.disconnectAll();
   clientManager.clear();
 });
+if (database) {
+  lifecycle.onShutdown('database', async () => {
+    await database!.close();
+    logger.info(__LOGSITE__, '数据库连接已关闭');
+  });
+}
 lifecycle.install();

@@ -1,6 +1,6 @@
 /**
  * Drizzle ORM 表定义
- * 后续在此目录下添加业务表定义并在此文件统一导出
+ * 在此文件统一导出所有业务表定义
  */
-export {};
+export { players } from './players';
 

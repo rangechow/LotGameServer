@@ -252,6 +252,17 @@ export class ServiceRegistry {
     return Array.from(this.peerToServiceId.keys());
   }
 
+  /**
+   * Return all service types that currently have at least one registered
+   * instance. Useful for routing lifecycle events (e.g. CLIENT_CONNECTED)
+   * to exactly one instance per service type via consistent hashing.
+   *
+   * @returns An array of service type strings (snapshot — safe to iterate)
+   */
+  getAllServiceTypes(): string[] {
+    return Array.from(this.servicePools.keys());
+  }
+
   // ── Private helpers ──────────────────────────────────────────────────
 
   /**

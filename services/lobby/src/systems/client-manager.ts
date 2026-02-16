@@ -2,8 +2,11 @@ import type { Logger } from '../../../../packages/logger/src';
 import {
   createHeader,
 } from '../../../../packages/protocol/src';
-import type { Player } from '../models/player';
+import { Player } from '../models/player';
 import type { GatewayManager } from '../../../../packages/gateway-client/src';
+import type { Database } from '../../../../packages/database/src';
+import { players } from '../../../../packages/database/src/schema';
+import { eq } from 'drizzle-orm';
 
 export interface ClientManagerConfig {
   nodeId: number;
@@ -25,20 +28,61 @@ export class ClientManager {
   /** logicId -> Player (tracks all online players and their gateway assignments). */
   private readonly players = new Map<bigint, Player>();
 
-  constructor(config: ClientManagerConfig, logger: Logger, gatewayManager: GatewayManager) {
+  /** 可选的数据库实例，用于持久化玩家在线状态 */
+  private readonly database?: Database;
+
+  constructor(config: ClientManagerConfig, logger: Logger, gatewayManager: GatewayManager, database?: Database) {
     this.config = config;
     this.logger = logger;
     this.gatewayManager = gatewayManager;
+    this.database = database;
   }
 
-  /** Registers a client as online, recording which gateway it is connected through. */
+  /** 注册客户端上线，记录其连接的网关节点。如果有数据库实例则异步持久化。 */
   addClient(logicId: bigint, gatewayNodeId: number): void {
-    this.players.set(logicId, { logicId, gatewayNodeId });
+    const player = Player.create({ logicId, gatewayNodeId });
+    this.players.set(logicId, player);
+    // 异步持久化到数据库，不阻塞主流程
+    if (this.database) {
+      this.upsertPlayer(player).catch((err) => {
+        this.logger.warn(__LOGSITE__, `数据库 upsert 玩家失败: logicId=${logicId}, err=${err}`);
+      });
+    }
   }
 
-  /** Removes a client from the online set. */
+  /** 异步 upsert 玩家记录到数据库（KV 模式：id + protobuf bytes） */
+  private async upsertPlayer(player: Player): Promise<void> {
+    const data = player.toBytes();
+    await this.database!.db
+      .insert(players)
+      .values({
+        id: player.logicId,
+        data,
+      })
+      .onConflictDoUpdate({
+        target: players.id,
+        set: {
+          data,
+        },
+      });
+  }
+
+  /** 移除客户端下线记录。如果有数据库实例则异步从数据库删除。 */
   removeClient(logicId: bigint): void {
     this.players.delete(logicId);
+    // 异步从数据库删除，不阻塞主流程
+    if (this.database) {
+      this.deletePlayer(logicId).catch((err) => {
+        this.logger.warn(__LOGSITE__, `数据库删除玩家失败: logicId=${logicId}, err=${err}`);
+      });
+    }
+  }
+
+  /** 异步从数据库删除玩家记录 */
+  private async deletePlayer(logicId: bigint): Promise<void> {
+    await this.database!.db
+      .delete(players)
+      .where(eq(players.id, logicId));
   }
 
   /** Returns the Player record for the given logicId, if online. */

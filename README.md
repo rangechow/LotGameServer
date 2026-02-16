@@ -20,11 +20,14 @@ TypeScript + Node.js 微服务游戏服务端框架。
 easy_server/
 ├── packages/                # 公共组件
 │   ├── config/              #   配置加载
+│   ├── database/            #   数据库（Drizzle ORM + PostgreSQL）
 │   ├── logger/              #   日志工具
 │   ├── network/             #   网络模块（TCP/WS）
 │   ├── protocol/            #   协议编解码
 │   ├── lifecycle/           #   进程生命周期管理
 │   └── service-registry/    #   服务注册与路由
+├── proto/                   # protobuf 模型定义
+│   └── models/              #   数据模型 .proto 文件
 ├── services/                # 微服务（见下方"服务目录结构规范"）
 │   ├── gateway/             #   接入服务（WebSocket ↔ TCP）
 │   ├── lobby/               #   大厅服务（业务逻辑）
@@ -38,6 +41,98 @@ easy_server/
 ├── tests/                   # 集成测试
 └── dist/                    # 构建产物（git 忽略）
 ```
+
+## 数据库
+
+项目使用 **PostgreSQL** + **Drizzle ORM** 进行数据持久化。数据模型使用 **protobuf** 定义，序列化后以 KV 形式存入数据库（`id` + `data bytea`）。
+
+### 本地启动 PostgreSQL
+
+```bash
+# 启动 Docker PostgreSQL（端口 5432，数据库 game_dev，用户 dev/dev123）
+docker compose up -d
+```
+
+### 数据库迁移
+
+```bash
+# 根据 schema 变更生成 migration SQL
+npm run db:generate
+
+# 执行待应用的 migration
+npm run db:migrate
+
+# 启动 Drizzle Studio 可视化查看数据库（可选）
+npm run db:studio
+```
+
+### Protobuf 模型定义
+
+数据模型的 protobuf 定义文件存放在 `proto/models/` 目录下，例如 `player.proto`：
+
+```protobuf
+syntax = "proto3";
+package models;
+
+message PlayerData {
+  int64 logic_id = 1;
+  int32 gateway_node_id = 2;
+}
+```
+
+修改 `.proto` 后运行代码生成：
+
+```bash
+npm run proto:gen
+```
+
+生成的 TypeScript 类型文件位于 `packages/database/src/proto/generated/`。
+
+### Model 类生成器
+
+项目提供了 `gen:model` 脚本，可根据 proto message 自动生成 TypeScript Model 类（包含 getter、工厂方法、序列化方法）：
+
+```bash
+npm run gen:model -- <protoFile> <messageName> <outputPath>
+
+# 示例：根据 PlayerData 生成 Player 类
+npm run gen:model -- proto/models/player.proto PlayerData services/lobby/src/models/player.ts
+```
+
+生成的 Model 类结构：
+
+```typescript
+export class Player {
+  readonly data: PlayerData;           // protobuf 持久化数据
+  get logicId(): bigint { ... }        // 便捷 getter
+  get gatewayNodeId(): number { ... }
+
+  static create(init): Player;         // 工厂方法
+  static fromBytes(buf): Player;       // 反序列化
+  toBytes(): Buffer;                   // 序列化为 protobuf bytes
+}
+```
+
+**新增 proto 模型的工作流：**
+
+```bash
+# 1. 创建 proto 定义
+vi proto/models/<name>.proto
+
+# 2. 生成 protobuf TypeScript 类型
+npm run proto:gen
+
+# 3. 自动生成 Model class
+npm run gen:model -- proto/models/<name>.proto <MessageName> services/<svc>/src/models/<name>.ts
+
+# 4. 在生成的文件中添加临时字段和业务方法（按需）
+```
+
+**设计原则：**
+
+- `data` 字段为 protobuf 持久化数据，序列化后存入数据库
+- 类上可添加不需要持久化的临时字段（如 `lastHeartbeat`）
+- 新增 proto 字段后只需改 `.proto` + 重新生成，DB 表结构无需变更（KV 模式）
 
 ## 快速开始
 

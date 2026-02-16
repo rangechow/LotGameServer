@@ -1,0 +1,10 @@
+syntax = "proto3";
+package models;
+
+// 玩家数据 - 序列化后存入数据库
+message PlayerData {
+  // 玩家逻辑ID
+  int64 logic_id = 1;
+  // 网关节点ID
+  int32 gateway_node_id = 2;
+}

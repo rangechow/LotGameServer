@@ -640,4 +640,98 @@ describe('ServiceRegistry', () => {
       expect(registry.getServiceType(0x0100)).toBe('lobby');
     });
   });
+
+  // ── 14. getAllServiceTypes ───────────────────────────────────────────
+
+  describe('getAllServiceTypes', () => {
+    it('returns empty array when no instances are registered', () => {
+      expect(registry.getAllServiceTypes()).toEqual([]);
+    });
+
+    it('returns a single service type when one type is registered', () => {
+      registry.register('10.0.0.1:9100', {
+        serviceType: 'lobby',
+        serviceId: 'lobby-1',
+        cmds: [0x0100],
+      });
+
+      expect(registry.getAllServiceTypes()).toEqual(['lobby']);
+    });
+
+    it('returns all distinct service types when multiple types are registered', () => {
+      registry.register('10.0.0.1:9100', {
+        serviceType: 'lobby',
+        serviceId: 'lobby-1',
+        cmds: [0x0100],
+      });
+      registry.register('10.0.0.2:9200', {
+        serviceType: 'battle',
+        serviceId: 'battle-1',
+        cmds: [0x0200],
+      });
+      registry.register('10.0.0.3:9300', {
+        serviceType: 'chat',
+        serviceId: 'chat-1',
+        cmds: [0x0300],
+      });
+
+      const types = registry.getAllServiceTypes();
+      expect(types).toHaveLength(3);
+      expect(types).toContain('lobby');
+      expect(types).toContain('battle');
+      expect(types).toContain('chat');
+    });
+
+    it('does not duplicate service type when multiple instances of the same type exist', () => {
+      registry.register('10.0.0.1:9100', {
+        serviceType: 'lobby',
+        serviceId: 'lobby-1',
+        cmds: [0x0100],
+      });
+      registry.register('10.0.0.2:9100', {
+        serviceType: 'lobby',
+        serviceId: 'lobby-2',
+        cmds: [0x0100],
+      });
+
+      expect(registry.getAllServiceTypes()).toEqual(['lobby']);
+    });
+
+    it('removes the service type after the last instance is unregistered', () => {
+      registry.register('10.0.0.1:9100', {
+        serviceType: 'lobby',
+        serviceId: 'lobby-1',
+        cmds: [0x0100],
+      });
+      registry.register('10.0.0.2:9200', {
+        serviceType: 'battle',
+        serviceId: 'battle-1',
+        cmds: [0x0200],
+      });
+
+      registry.unregister('10.0.0.1:9100');
+
+      const types = registry.getAllServiceTypes();
+      expect(types).toHaveLength(1);
+      expect(types).toContain('battle');
+      expect(types).not.toContain('lobby');
+    });
+
+    it('keeps the service type when some instances of that type still remain', () => {
+      registry.register('10.0.0.1:9100', {
+        serviceType: 'lobby',
+        serviceId: 'lobby-1',
+        cmds: [0x0100],
+      });
+      registry.register('10.0.0.2:9100', {
+        serviceType: 'lobby',
+        serviceId: 'lobby-2',
+        cmds: [0x0100],
+      });
+
+      registry.unregister('10.0.0.1:9100');
+
+      expect(registry.getAllServiceTypes()).toEqual(['lobby']);
+    });
+  });
 });

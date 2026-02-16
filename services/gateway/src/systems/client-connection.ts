@@ -8,8 +8,8 @@ import type { Logger } from '../../../../packages/logger/src';
 /**
  * Manages the bidirectional mapping between WebSocket connectionIds (strings
  * from NetworkServerModule) and logicIds (bigint values used on the internal
- * TCP bus). Also broadcasts client lifecycle events to all registered backend
- * service instances.
+ * TCP bus). Also routes client lifecycle events to the appropriate backend
+ * service instance via consistent hashing (one instance per service type).
  */
 export class ClientConnection {
   private nextLogicId = 1n;
@@ -35,8 +35,8 @@ export class ClientConnection {
 
   /**
    * Allocate a logicId for a new client connection, set up bidirectional
-   * mappings, and broadcast CLIENT_CONNECTED to all registered backend
-   * services.
+   * mappings, and route CLIENT_CONNECTED to the appropriate backend service
+   * instance per service type via consistent hashing.
    *
    * @param connectionId - WebSocket connection identifier from NetworkServerModule
    * @returns The allocated logicId
@@ -47,13 +47,14 @@ export class ClientConnection {
     this.connIdByLogicId.set(logicId, connectionId);
 this.logger.info(__LOGSITE__, `Client connected: connId=${connectionId}, logicId=${logicId}`);
 
-    this.broadcastClientEvent(MsgType.CLIENT_CONNECTED, logicId);
+    this.routeClientEvent(MsgType.CLIENT_CONNECTED, logicId);
     return logicId;
   }
 
   /**
-   * Clean up bidirectional mappings for a disconnected client and broadcast
-   * CLIENT_DISCONNECTED to all registered backend services.
+   * Clean up bidirectional mappings for a disconnected client and route
+   * CLIENT_DISCONNECTED to the appropriate backend service instance per
+   * service type via consistent hashing.
    *
    * @param connectionId - WebSocket connection identifier from NetworkServerModule
    */
@@ -64,7 +65,7 @@ this.logger.info(__LOGSITE__, `Client connected: connId=${connectionId}, logicId
       this.connIdByLogicId.delete(logicId);
 this.logger.info(__LOGSITE__, `Client disconnected: connId=${connectionId}, logicId=${logicId}`);
 
-      this.broadcastClientEvent(MsgType.CLIENT_DISCONNECTED, logicId);
+      this.routeClientEvent(MsgType.CLIENT_DISCONNECTED, logicId);
     }
   }
 
@@ -89,12 +90,14 @@ this.logger.info(__LOGSITE__, `Client disconnected: connId=${connectionId}, logi
   }
 
   /**
-   * Broadcast a client lifecycle event (CONNECTED / DISCONNECTED) to every
-   * registered backend service instance.
+   * Route a client lifecycle event (CONNECTED / DISCONNECTED) to exactly one
+   * backend service instance per service type using consistent hashing on
+   * logicId. This ensures the lifecycle event reaches the same instance that
+   * will handle the player's business messages (as determined by UplinkRouter).
    */
-  private broadcastClientEvent(msgType: number, logicId: bigint): void {
-    const allPeers = this.registry.getAllPeerIds();
-    if (allPeers.length === 0) return;
+  private routeClientEvent(msgType: number, logicId: bigint): void {
+    const serviceTypes = this.registry.getAllServiceTypes();
+    if (serviceTypes.length === 0) return;
 
     const body = Buffer.alloc(0);
     const header = createHeader({
@@ -104,7 +107,15 @@ this.logger.info(__LOGSITE__, `Client disconnected: connId=${connectionId}, logi
       logicId,
     });
 
-    for (const peerId of allPeers) {
+    const hashKey = logicId.toString();
+
+    for (const serviceType of serviceTypes) {
+      const pool = this.registry.getServicePool(serviceType);
+      if (!pool || pool.size === 0) continue;
+
+      const peerId = pool.getNode(hashKey);
+      if (!peerId) continue;
+
       this.internalServer.sendFrame(peerId, header, body);
     }
   }

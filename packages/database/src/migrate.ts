@@ -31,7 +31,7 @@ export async function runMigrations(
 
   const db = drizzle(pool);
 
-  const folder = migrationsFolder ?? path.resolve(__dirname, '../../drizzle');
+  const folder = migrationsFolder ?? path.resolve(__dirname, '../drizzle');
 
   console.log(`[migrate] 开始执行数据库迁移，目录: ${folder}`);
 
