@@ -2,11 +2,8 @@ import type { Logger } from '../../../../packages/logger/src';
 import {
   createHeader,
 } from '../../../../packages/protocol/src';
-import { Player } from '../models/player';
+import { Player, type Database } from '../models/player';
 import type { GatewayManager } from '../../../../packages/gateway-client/src';
-import type { Database } from '../../../../packages/database/src';
-import { players } from '../../../../packages/database/src/schema';
-import { eq } from 'drizzle-orm';
 
 export interface ClientManagerConfig {
   nodeId: number;
@@ -43,17 +40,17 @@ export class ClientManager {
     // 先尝试从数据库加载玩家
     let player: Player;
     if (this.database) {
-      const existingPlayer = await this.loadPlayer(logicId);
+      const existingPlayer = await Player.load(this.database, logicId);
       if (existingPlayer) {
         // 玩家已存在，更新 gatewayNodeId
         player = Player.create({
           ...existingPlayer.data,
           gatewayNodeId,
-        });
+        }, existingPlayer.version, this.database);
         this.logger.debug(__LOGSITE__, `玩家重新上线: logicId=${logicId}, gatewayNodeId=${gatewayNodeId}, previousGateway=${existingPlayer.gatewayNodeId}`);
       } else {
         // 玩家不存在，创建新玩家
-        player = Player.create({ logicId, gatewayNodeId });
+        player = Player.create({ logicId, gatewayNodeId }, undefined, this.database);
         this.logger.debug(__LOGSITE__, `新玩家上线: logicId=${logicId}, gatewayNodeId=${gatewayNodeId}`);
       }
     } else {
@@ -66,47 +63,14 @@ export class ClientManager {
 
     // 异步持久化到数据库，不阻塞主流程
     if (this.database) {
-      this.upsertPlayer(player).catch((err) => {
+      player.save().then((result) => {
+        if (!result.success) {
+          this.logger.warn(__LOGSITE__, `CAS 版本冲突: logicId=${logicId}, currentVersion=${player.version}`);
+        }
+      }).catch((err) => {
         this.logger.warn(__LOGSITE__, `数据库 upsert 玩家失败: logicId=${logicId}, err=${err}`);
       });
     }
-  }
-
-  /** 从数据库加载玩家数据 */
-  private async loadPlayer(logicId: bigint): Promise<Player | null> {
-    const result = await this.database!.db
-      .select()
-      .from(players)
-      .where(eq(players.id, logicId))
-      .limit(1);
-
-    if (result.length === 0) {
-      this.logger.debug(__LOGSITE__, `数据库中未找到玩家: logicId=${logicId}`);
-      return null;
-    }
-
-    const row = result[0];
-    const player = Player.fromBytes(row.data);
-    this.logger.debug(__LOGSITE__, `从数据库加载玩家: logicId=${logicId}, gatewayNodeId=${player.gatewayNodeId}, dataLen=${row.data.length} bytes`);
-    return player;
-  }
-
-  /** 异步 upsert 玩家记录到数据库（KV 模式：id + protobuf bytes） */
-  private async upsertPlayer(player: Player): Promise<void> {
-    const data = player.toBytes();
-    this.logger.debug(__LOGSITE__, `写入玩家数据: logicId=${player.logicId}, dataLen=${data.length} bytes`);
-    await this.database!.db
-      .insert(players)
-      .values({
-        id: player.logicId,
-        data,
-      })
-      .onConflictDoUpdate({
-        target: players.id,
-        set: {
-          data,
-        },
-      });
   }
 
   /** 移除客户端下线记录，将玩家 gatewayNodeId 设置为 0 表示离线。如果有数据库实例则异步持久化。 */
@@ -119,29 +83,15 @@ export class ClientManager {
     this.logger.debug(__LOGSITE__, `玩家下线: logicId=${logicId}`);
     // 异步更新数据库，将 gatewayNodeId 设置为 0
     if (this.database) {
-      this.setPlayerOffline(player).catch((err) => {
+      const offlinePlayer = player.setOffline();
+      offlinePlayer.save().then((result) => {
+        if (!result.success) {
+          this.logger.warn(__LOGSITE__, `CAS 版本冲突: logicId=${logicId}, currentVersion=${player.version}`);
+        }
+      }).catch((err) => {
         this.logger.warn(__LOGSITE__, `数据库设置玩家离线失败: logicId=${logicId}, err=${err}`);
       });
     }
-  }
-
-  /** 异步将玩家设置为离线状态（gatewayNodeId = 0） */
-  private async setPlayerOffline(player: Player): Promise<void> {
-    const offlinePlayer = player.setOffline();
-    const data = offlinePlayer.toBytes();
-    this.logger.debug(__LOGSITE__, `设置玩家离线: logicId=${player.logicId}, dataLen=${data.length} bytes`);
-    await this.database!.db
-      .insert(players)
-      .values({
-        id: player.logicId,
-        data,
-      })
-      .onConflictDoUpdate({
-        target: players.id,
-        set: {
-          data,
-        },
-      });
   }
 
   /** Returns the Player record for the given logicId, if online. */

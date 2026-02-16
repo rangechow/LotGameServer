@@ -10,5 +10,14 @@ export { createDatabase, type Database, type DbClientConfig } from './client';
 // 迁移：runMigrations 函数
 export { runMigrations, type MigrateConfig } from './migrate';
 
-// Schema：表定义（当前为空，后续添加业务表）
+// Schema：表定义和基础列
 export * from './schema';
+
+// CAS：乐观锁（Compare-And-Swap）工具函数和类型
+export {
+  casUpdate,
+  casUpsert,
+  type CasUpdateOptions,
+  type CasUpsertOptions,
+  type CasResult,
+} from './cas';

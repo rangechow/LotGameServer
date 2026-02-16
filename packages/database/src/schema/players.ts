@@ -1,4 +1,5 @@
 import { pgTable, bigint, customType } from 'drizzle-orm/pg-core';
+import { baseColumns } from './base';
 
 /**
  * 自定义 bytea 类型
@@ -17,4 +18,5 @@ export const players = pgTable('players', {
   id: bigint('id', { mode: 'bigint' }).primaryKey(),
   /** protobuf 序列化后的玩家数据 */
   data: bytea('data').notNull(),
+  ...baseColumns,
 });

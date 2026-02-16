@@ -1,5 +1,11 @@
 import { create, toBinary, fromBinary, type MessageInitShape } from '@bufbuild/protobuf';
 import { PlayerDataSchema, type PlayerData } from '@packages/protocol/src/index';
+import type { Database } from '../../../../packages/database/src';
+import { casUpsert, type CasResult } from '../../../../packages/database/src';
+
+export type { Database };
+import { players } from '../../../../packages/database/src/schema';
+import { eq } from 'drizzle-orm';
 
 /**
  * Player 类 — 包装 protobuf 生成的 PlayerData
@@ -7,6 +13,7 @@ import { PlayerDataSchema, type PlayerData } from '@packages/protocol/src/index'
  * - `data`: protobuf 持久化数据对象，序列化后存入数据库
  * - 类本身可持有不需要持久化的临时字段（如 lastHeartbeat 等）
  * - 新增 proto 字段后只需改 .proto 并重新生成，此类无需修改序列化逻辑
+ * - 提供 load / save 方法封装数据库访问，外部无需直接接触 db
  */
 export class Player {
   /** protobuf 持久化数据 */
@@ -20,20 +27,74 @@ export class Player {
   // 示例：lastHeartbeat、连接时间等运行时状态
   // lastHeartbeat?: number;
 
-  private constructor(data: PlayerData) {
+  /** 乐观锁版本号（运行时字段，不参与 protobuf 序列化） */
+  private _version?: number;
+  get version(): number | undefined { return this._version; }
+  set version(v: number | undefined) { this._version = v; }
+
+  /** 数据库实例引用（运行时持有，不参与序列化） */
+  private _database?: Database;
+
+  private constructor(data: PlayerData, version?: number, database?: Database) {
     this.data = data;
+    this._version = version;
+    this._database = database;
   }
 
   // ---- 工厂方法 ----
 
   /** 从初始化参数创建 Player 实例 */
-  static create(init: MessageInitShape<typeof PlayerDataSchema>): Player {
-    return new Player(create(PlayerDataSchema, init));
+  static create(init: MessageInitShape<typeof PlayerDataSchema>, version?: number, database?: Database): Player {
+    return new Player(create(PlayerDataSchema, init), version, database);
   }
 
   /** 从 protobuf 二进制数据反序列化创建 Player 实例 */
-  static fromBytes(buf: Uint8Array): Player {
-    return new Player(fromBinary(PlayerDataSchema, buf));
+  static fromBytes(buf: Uint8Array, version?: number): Player {
+    const player = new Player(fromBinary(PlayerDataSchema, buf));
+    player._version = version;
+    return player;
+  }
+
+  // ---- 数据库访问 ----
+
+  /** 从数据库加载玩家数据，不存在则返回 null */
+  static async load(database: Database, logicId: bigint): Promise<Player | null> {
+    const result = await database.db
+      .select()
+      .from(players)
+      .where(eq(players.id, logicId))
+      .limit(1);
+
+    if (result.length === 0) {
+      return null;
+    }
+
+    const row = result[0];
+    const player = Player.fromBytes(row.data, row.version);
+    player._database = database;
+    return player;
+  }
+
+  /** 使用 CAS 乐观锁保存玩家数据到数据库（新记录 INSERT，已有记录 version 校验 UPDATE） */
+  async save(): Promise<CasResult> {
+    if (!this._database) {
+      throw new Error(`Player.save() 需要 database 实例: logicId=${this.logicId}`);
+    }
+    const data = this.toBytes();
+    const result = await casUpsert({
+      db: this._database.db,
+      table: players,
+      where: eq(players.id, this.logicId),
+      currentVersion: this._version,
+      values: { id: this.logicId, data },
+      set: { data },
+    });
+
+    if (result.success) {
+      this._version = result.newVersion;
+    }
+
+    return result;
   }
 
   // ---- 序列化 ----
@@ -60,6 +121,6 @@ export class Player {
     return new Player({
       ...this.data,
       gatewayNodeId: 0,
-    });
+    }, this._version, this._database);
   }
 }

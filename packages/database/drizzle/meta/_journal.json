@@ -15,6 +15,13 @@
       "when": 1771218704019,
       "tag": "0001_player-kv-schema",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1771300000000,
+      "tag": "0002_add-version-column",
+      "breakpoints": true
     }
   ]
 }
