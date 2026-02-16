@@ -226,3 +226,190 @@ logsvr/src/
 ### 新增公共模块
 
 - 可跨服务复用的独立模块 → `packages/<module-name>/`
+
+---
+
+## 性能测试
+
+### 概述
+
+项目提供了完整的性能测试工具链，包括：
+
+- **性能监控模块** (`packages/perf-monitor/`) — 服务内嵌的 Handler 级性能指标收集
+- **压测工具** (`scripts/bench-click.ts`) — 多线程 WebSocket 压测工具
+- **性能采集部署** (`scripts/deploy-perf.sh`) — 带 `--inspect` 和 CPU Profile 采集的部署模式
+- **采集触发器** (`scripts/trigger-perf.sh`) — 向运行中的服务发送 SIGUSR2 触发 CPU Profile 采集
+- **性能数据服务** (`services/perfsvr/`) — 汇总收集各服务的性能报告
+
+### 性能监控模块 (perf-monitor)
+
+`packages/perf-monitor/src/index.ts` 提供非侵入性的 Handler 性能统计：
+
+**核心组件：**
+
+| 组件 | 说明 |
+|------|------|
+| `PerfMonitor` | 按 msgType 维度收集统计：请求次数、错误次数、延迟分布 (min/max/avg/p50/p95/p99) |
+| `wrapHandlers()` | 包装 `HandlerDef[]`，自动为每个 handler 添加性能采集，零侵入 |
+| `RingBuffer` | 固定大小 (默认 10000) 的环形缓冲区，使用 `Float64Array`，避免内存无限增长 |
+
+**使用方式（已集成到 Lobby 服务）：**
+
+```typescript
+import { PerfMonitor, wrapHandlers } from '../../packages/perf-monitor/src';
+
+const perfMonitor = new PerfMonitor();
+const rawHandlers = createAllHandlers();
+const handlers = wrapHandlers(rawHandlers, perfMonitor);
+
+// 启动定期报告（每 10 秒输出一次）
+perfMonitor.startReporter(10000, logger);
+```
+
+**计时精度：** 使用 `process.hrtime.bigint()` 纳秒级计时。
+
+### 压测工具 (bench-click)
+
+`scripts/bench-click.ts` 是一个基于 `worker_threads` 的多线程 WebSocket 压测工具，
+专门用于压测 `CLICK_COORDINATE_REQ` (cmd=0x01100000) 的处理性能。
+
+**架构：**
+
+```
+┌───────────────────────────────────────────┐
+│              主线程 (Master)                │
+│  - 解析参数                                │
+│  - 创建/管理 Worker 线程                    │
+│  - 聚合统计 (tick/done)                    │
+│  - 实时报告 + 最终报告                      │
+└───────┬───────────┬───────────┬───────────┘
+        │           │           │
+   ┌────▼────┐ ┌────▼────┐ ┌────▼────┐
+   │Worker #0│ │Worker #1│ │Worker #N│
+   │ N1个WS  │ │ N2个WS  │ │ Nn个WS  │
+   │ 独立发送 │ │ 独立发送 │ │ 独立发送 │
+   └─────────┘ └─────────┘ └─────────┘
+```
+
+**命令行参数：**
+
+| 参数 | 短参数 | 说明 | 默认值 |
+|------|--------|------|--------|
+| `--connections` | `-c` | 并发 WS 连接数 | 10 |
+| `--duration` | `-d` | 持续时间（秒） | 10 |
+| `--rate` | `-r` | 每连接每秒请求数 | 100 |
+| `--workers` | `-w` | Worker 线程数 | CPU 核心数 |
+| `--host` | | Gateway 地址 | 127.0.0.1 |
+| `--port` | | Gateway WS 端口 | 从配置读取 (9001) |
+
+**使用方式：**
+
+```bash
+# 快速压测（默认: 10连接, 10秒, 每连接100QPS, Worker数=CPU核心数）
+npm run bench:click
+
+# 自定义参数
+npx ts-node --project tsconfig.json scripts/bench-click.ts \
+  -c 50 -d 30 -r 200 -w 8
+
+# 指定目标地址
+npx ts-node --project tsconfig.json scripts/bench-click.ts \
+  --host 192.168.1.100 --port 9001 -c 100 -w 8
+```
+
+**统计输出：**
+
+- **实时报告（每秒）**：QPS、发送/响应/错误计数、延迟 p50/p95/p99
+- **最终报告**：总请求数、成功/失败/丢失、总QPS、各 Worker QPS、延迟分布 (min/max/avg/p50/p95/p99)
+
+**设计要点：**
+
+1. 每个 Worker 线程有独立的 V8 事件循环，真正的多核并行
+2. Worker 中不维护全局增长数组，避免 GC 干扰延迟测量
+3. 延迟数据通过 tick 消息上报给主线程汇总
+4. 使用 `eval: true` + `ts-node/register` 解决 Worker 线程的 TypeScript 加载
+
+### 完整压测流程
+
+#### 方式一：使用 perf 模式部署（推荐）
+
+```bash
+# 1. 构建项目
+scripts/build.sh
+
+# 2. 以性能测试模式部署（带 --inspect 和 CPU Profile 采集能力）
+scripts/deploy-perf.sh
+
+# 3. 运行压测（按需调整参数）
+npm run bench:click -- -c 50 -d 30 -r 200
+
+# 4. (可选) 触发 CPU Profile 采集（压测期间执行）
+scripts/trigger-perf.sh
+
+# 5. 查看性能数据
+#    - CPU Profile 文件保存在 perf-data/ 目录
+#    - 用 Chrome DevTools (Performance) 打开 .cpuprofile 文件分析
+
+# 6. 停止所有服务
+scripts/stop-perf.sh
+```
+
+#### 方式二：使用普通模式部署
+
+```bash
+# 1. 构建 + 一键部署
+scripts/deploy-local.sh
+
+# 2. 运行压测
+npm run bench:click -- -c 20 -d 10
+
+# 3. 停止服务
+scripts/stop-local.sh
+```
+
+### 部署脚本端口说明
+
+| 端口 | 服务 | 类型 | 说明 |
+|------|------|------|------|
+| 9001 | Gateway | WebSocket | 客户端/压测工具连接入口 |
+| 9100 | Gateway | TCP | 内部服务通信端口 |
+| 9200 | LogSvr | UDP | 日志收集端口 |
+| 9300 | Room | TCP | Room 服务内部端口 |
+
+**部署脚本会自动检查并释放被占用的端口**。如果旧进程残留，脚本会自动杀掉占用端口的进程后再启动。
+
+### 已知问题与踩坑记录
+
+#### 1. Worker 线程 `require is not defined`
+
+**原因**：`new Worker(__filename)` 直接让 Node.js 原生加载器处理 `.ts` 文件，Worker 线程不继承主线程的 `ts-node` 环境，`import` 语法被当做 ESM 处理导致 `require()` 不可用。
+
+**解决方案**：使用 `eval: true` 模式创建 Worker，在 Worker 入口先注册 `ts-node`：
+```typescript
+const workerBootstrap = [
+  `require('ts-node').register({ project: '${tsconfigPath}' });`,
+  `require('${workerFile}');`,
+].join('\n');
+new Worker(workerBootstrap, { eval: true, workerData: config });
+```
+
+#### 2. `RangeError: Maximum call stack size exceeded`
+
+**原因**：`Array.prototype.push(...largeArray)` 将大数组的所有元素展开为 `push()` 的参数，当数组 >60K 条时超出调用栈限制。
+
+**解决方案**：用 `for` 循环逐个 push 替代展开运算符。
+
+#### 3. 延迟统计持续增长
+
+**原因**：Worker 线程中维护的 `allLatencies: number[]` 全局数组无限增长，在 18K QPS 下几秒后就有数十万条记录。V8 GC 压力导致事件循环阻塞，`process.hrtime.bigint()` 取值偏晚，**测量本身被 GC 污染**。
+
+**解决方案**：Worker 中仅维护每秒重置的 `secLatencies` 小数组，全局延迟数据由主线程通过 tick 消息收集（主线程不做时间敏感操作，GC 不影响测量精度）。
+
+#### 4. 服务启动后进程立即退出
+
+**原因**：旧部署模式（local/perf）的残留进程占用端口，新进程绑定失败后静默退出（输出被 `> /dev/null 2>&1` 吞掉）。
+
+**解决方案**：
+- 部署脚本启动前增加 `kill_port_holder()` 端口占用检查
+- 启动后 `kill -0` 存活验证，失败立即报错
+- 同时调用 `stop-perf.sh` 和 `stop-local.sh` 覆盖两种部署模式
