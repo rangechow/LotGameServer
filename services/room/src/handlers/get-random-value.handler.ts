@@ -8,7 +8,7 @@ import { logger, randomValueSystem } from '../systems/service-context';
 
 export function getRandomValueHandler(header: Header, _payload: Buffer, ctx: HandlerContext): void {
   const value = randomValueSystem.getValue();
-  logger.debug(`GET_RANDOM_VALUE_REQ from msgId=${header.msgId}, responding with value=${value}`);
+logger.debug(__LOGSITE__, `GET_RANDOM_VALUE_REQ from msgId=${header.msgId}, responding with value=${value}`);
   const response = create(GetRandomValueResponseSchema, { value });
   const responsePayload = Buffer.from(toBinary(GetRandomValueResponseSchema, response));
   ctx.reply(SystemMsgType.GET_RANDOM_VALUE_RESP, responsePayload);

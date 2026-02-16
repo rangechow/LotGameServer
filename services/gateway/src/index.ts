@@ -120,7 +120,7 @@ uplinkRouter.setupRouting(transport);
 // ─────────────────────────────────────────────────────────────────────────────
 
 networkServer.on('listening', () => {
-  logger.info(`WebSocket server listening on port ${config.gateway.wsPort}`);
+logger.info(__LOGSITE__, `WebSocket server listening on port ${config.gateway.wsPort}`);
 });
 
 networkServer.on('connection', (connectionId: string) => {
@@ -132,7 +132,7 @@ networkServer.on('disconnection', (connectionId: string, _code: number, _reason:
 });
 
 networkServer.on('error', (error: Error) => {
-  logger.error(`WebSocket server error: ${error.message}`);
+logger.error(__LOGSITE__, `WebSocket server error: ${error.message}`);
 });
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -152,14 +152,14 @@ for (const h of handlers) {
 
 internalServer.start();
 networkServer.listen(config.gateway.wsPort);
-logger.info('Gateway service starting...');
+logger.info(__LOGSITE__, 'Gateway service starting...');
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Lifecycle
 // ─────────────────────────────────────────────────────────────────────────────
 
 const lifecycle = new Lifecycle({ logger });
+lifecycle.onShutdown('logger', () => logger.close());
 lifecycle.onShutdown('internal-server', () => internalServer.stop());
 lifecycle.onShutdown('websocket', () => networkServer.close());
-lifecycle.onShutdown('logger', () => logger.close());
 lifecycle.install();

@@ -51,13 +51,13 @@ export class UplinkRouter {
 
   private handleUplinkMessage(connectionId: string, rawData: string | ArrayBuffer): void {
     if (typeof rawData === 'string') {
-      this.logger.warn(`Received string message from client ${connectionId}, ignoring`);
+this.logger.warn(__LOGSITE__, `Received string message from client ${connectionId}, ignoring`);
       return;
     }
 
     const logicId = this.clientConnection.getLogicId(connectionId);
     if (logicId === undefined) {
-      this.logger.warn(`Unknown connectionId=${connectionId}, dropping uplink message`);
+this.logger.warn(__LOGSITE__, `Unknown connectionId=${connectionId}, dropping uplink message`);
       return;
     }
 
@@ -71,28 +71,28 @@ export class UplinkRouter {
       msgId = wsFrame.msgId;
       wsBody = wsFrame.body;
     } catch (err) {
-      this.logger.error(`Failed to decode WS frame from ${connectionId}: ${err instanceof Error ? err.message : err}`);
+this.logger.error(__LOGSITE__, `Failed to decode WS frame from ${connectionId}: ${err instanceof Error ? err.message : err}`);
       return;
     }
 
     // Look up which service type handles this cmd
     const serviceType = this.registry.getServiceType(msgCmd);
     if (!serviceType) {
-      this.logger.warn(`Uplink: cmd 0x${msgCmd.toString(16)} has no registered service type, dropping`);
+this.logger.warn(__LOGSITE__, `Uplink: cmd 0x${msgCmd.toString(16)} has no registered service type, dropping`);
       return;
     }
 
     // Get the consistent hash ring for this service type
     const pool = this.registry.getServicePool(serviceType);
     if (!pool || pool.size === 0) {
-      this.logger.error(`Uplink: serviceType '${serviceType}' has no online instances, dropping cmd 0x${msgCmd.toString(16)}`);
+this.logger.error(__LOGSITE__, `Uplink: serviceType '${serviceType}' has no online instances, dropping cmd 0x${msgCmd.toString(16)}`);
       return;
     }
 
     // Pick a backend instance using consistent hashing on logicId
     const peerId = pool.getNode(logicId.toString());
     if (!peerId) {
-      this.logger.error(`Uplink: consistent hash returned no node for serviceType '${serviceType}', dropping`);
+this.logger.error(__LOGSITE__, `Uplink: consistent hash returned no node for serviceType '${serviceType}', dropping`);
       return;
     }
 
@@ -113,7 +113,8 @@ export class UplinkRouter {
 
     this.internalServer.sendFrame(peerId, internalHeader, bodyBuf);
 
-    this.logger.debug(
+this.logger.debug(
+      __LOGSITE__,
       `Uplink: connId=${connectionId}, logicId=${logicId}, cmd=0x${msgCmd.toString(16)} -> ${serviceType}@${peerId}`,
     );
   }

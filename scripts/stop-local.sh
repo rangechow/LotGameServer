@@ -27,6 +27,7 @@ stop_service "gateway"
 stop_service "room-1"
 stop_service "lobby-1"
 stop_service "lobby-2"
+stop_service "perfsvr"
 stop_service "logsvr"
 
 echo "[stop] Done"

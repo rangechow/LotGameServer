@@ -11,7 +11,9 @@
     "start:lobby": "npx ts-node --project tsconfig.json services/lobby/src/index.ts",
     "start:lobby2": "CONFIG_FILE=configs/dev-lobby2.json npx ts-node --project tsconfig.json services/lobby/src/index.ts",
     "start:room": "npx ts-node --project tsconfig.json services/room/src/index.ts",
-    "start:logsvr": "npx ts-node --project tsconfig.json services/logsvr/src/index.ts"
+    "start:logsvr": "npx ts-node --project tsconfig.json services/logsvr/src/index.ts",
+    "start:perfsvr": "npx ts-node --project tsconfig.json services/perfsvr/src/index.ts",
+    "bench:click": "npx ts-node --project tsconfig.json scripts/bench-click.ts"
   },
   "devDependencies": {
     "@bufbuild/buf": "^1.65.0",

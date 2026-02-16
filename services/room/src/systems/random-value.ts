@@ -8,13 +8,13 @@ export class RandomValueSystem {
   constructor(logger: Logger) {
     this.logger = logger;
     this.currentValue = this.generateValue();
-    this.logger.info(`RandomValueSystem initialized with value=${this.currentValue}`);
+this.logger.info(__LOGSITE__, `RandomValueSystem initialized with value=${this.currentValue}`);
   }
 
   start(): void {
     this.timer = setInterval(() => {
       this.currentValue = this.generateValue();
-      this.logger.info(`RandomValueSystem updated value=${this.currentValue}`);
+this.logger.info(__LOGSITE__, `RandomValueSystem updated value=${this.currentValue}`);
     }, 60_000);
   }
 

@@ -40,7 +40,7 @@ export class TcpServer {
     if (peer && !peer.socket.destroyed) {
       peer.socket.write(encodeFrame(header, payload));
     } else {
-      this.options.logger.warn(`Cannot send to peer ${peerId}, not connected`);
+this.options.logger.warn(__LOGSITE__, `Cannot send to peer ${peerId}, not connected`);
     }
   }
 
@@ -65,7 +65,7 @@ export class TcpServer {
 
     this.server = net.createServer((socket) => {
       const peerId = `${socket.remoteAddress}:${socket.remotePort}`;
-      logger.info(`Peer connected: ${peerId}`);
+logger.info(__LOGSITE__, `Peer connected: ${peerId}`);
 
       // Create a sendFrame function bound to this peer's socket
       const peerSendFrame = (frame: Buffer): void => {
@@ -79,7 +79,7 @@ export class TcpServer {
           this.dispatch(header, payload, peerSendFrame, peerId);
         },
         (err) => {
-          logger.error(`Frame decode error from ${peerId}: ${err.message}`);
+logger.error(__LOGSITE__, `Frame decode error from ${peerId}: ${err.message}`);
           socket.destroy();
         },
       );
@@ -95,7 +95,7 @@ export class TcpServer {
       });
 
       socket.on('close', () => {
-        logger.info(`Peer disconnected: ${peerId}`);
+logger.info(__LOGSITE__, `Peer disconnected: ${peerId}`);
         this.peers.delete(peerId);
         for (const cb of this.disconnectCallbacks) {
           cb(peerId);
@@ -103,12 +103,12 @@ export class TcpServer {
       });
 
       socket.on('error', (err) => {
-        logger.error(`Peer ${peerId} socket error: ${err.message}`);
+logger.error(__LOGSITE__, `Peer ${peerId} socket error: ${err.message}`);
       });
     });
 
     this.server.listen(port, host, () => {
-      logger.info(`TcpServer listening on port ${port}`);
+logger.info(__LOGSITE__, `TcpServer listening on port ${port}`);
     });
   }
 
@@ -126,7 +126,7 @@ export class TcpServer {
   private async dispatch(header: Header, payload: Buffer, sendFrame: (frame: Buffer) => void, peerId: string): Promise<void> {
     const handle = this.handlers.get(header.msgType);
     if (!handle) {
-      this.options.logger.warn(`No handler for msgType 0x${header.msgType.toString(16).padStart(4, '0')}`);
+this.options.logger.warn(__LOGSITE__, `No handler for msgType 0x${header.msgType.toString(16).padStart(4, '0')}`);
       return;
     }
 
@@ -135,7 +135,7 @@ export class TcpServer {
     try {
       await handle(header, payload, ctx);
     } catch (err) {
-      this.options.logger.error(`Handler error for msgType 0x${header.msgType.toString(16).padStart(4, '0')}: ${err instanceof Error ? err.message : err}`);
+this.options.logger.error(__LOGSITE__, `Handler error for msgType 0x${header.msgType.toString(16).padStart(4, '0')}: ${err instanceof Error ? err.message : err}`);
     }
   }
 }

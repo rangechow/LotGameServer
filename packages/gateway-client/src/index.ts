@@ -63,7 +63,7 @@ export class GatewayManager {
 
       // Auto-register on connect (also handles reconnect)
       client.onConnect(() => {
-        this.logger.info(`Connected to Gateway ${gw.host}:${gw.port}, sending registration`);
+this.logger.info(__LOGSITE__, `Connected to Gateway ${gw.host}:${gw.port}, sending registration`);
         const regMessage = create(ServiceRegisterRequestSchema, {
           serviceType: this.config.serviceType,
           serviceId: this.config.serviceId,
@@ -80,12 +80,12 @@ export class GatewayManager {
 
       // Clean up gateway mapping on disconnect
       client.onDisconnect(() => {
-        this.logger.warn(`Disconnected from Gateway ${gw.host}:${gw.port}`);
+this.logger.warn(__LOGSITE__, `Disconnected from Gateway ${gw.host}:${gw.port}`);
         // Remove this client from gatewayNodeMap (find by value)
         for (const [nodeId, c] of this.gatewayNodeMap) {
           if (c === client) {
             this.gatewayNodeMap.delete(nodeId);
-            this.logger.info(`Removed Gateway nodeId=${nodeId} from connection map`);
+this.logger.info(__LOGSITE__, `Removed Gateway nodeId=${nodeId} from connection map`);
             break;
           }
         }
@@ -106,9 +106,9 @@ export class GatewayManager {
         if (resp.code === 0) {
           const gatewayNodeId = header.srcId;
           this.gatewayNodeMap.set(gatewayNodeId, client);
-          this.logger.info(`Registered with Gateway nodeId=${gatewayNodeId}`);
+this.logger.info(__LOGSITE__, `Registered with Gateway nodeId=${gatewayNodeId}`);
         } else {
-          this.logger.error(`Registration failed: code=${resp.code}, message=${resp.message}`);
+this.logger.error(__LOGSITE__, `Registration failed: code=${resp.code}, message=${resp.message}`);
           client.disconnect(); // Will auto-reconnect and retry
         }
       });

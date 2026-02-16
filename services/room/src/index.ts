@@ -4,6 +4,7 @@ import { TcpServer } from '../../../packages/network/src';
 import { Lifecycle } from '../../../packages/lifecycle/src';
 import { GatewayManager } from '../../../packages/gateway-client/src';
 import { extractClientCmds } from '../../../packages/handler-registry/src';
+import { PerfMonitor, wrapHandlers } from '../../../packages/perf-monitor/src';
 import { RandomValueSystem } from './systems/random-value';
 import { initContext } from './systems/service-context';
 import { createAllHandlers } from './handlers';
@@ -24,6 +25,10 @@ const configSchema = z.object({
   logsvr: z.object({
     udpPort: z.number().int().min(1).max(65535),
   }),
+  perfsvr: z.object({
+    udpPort: z.number().int().min(1).max(65535),
+    httpPort: z.number().int().min(1).max(65535),
+  }).optional(),
 });
 
 const config = loadConfig(configSchema);
@@ -37,8 +42,12 @@ randomValueSystem.start();
 // --- Initialize service context ---
 initContext({ logger, randomValueSystem });
 
+// --- Performance Monitor ---
+const perfMonitor = new PerfMonitor();
+
 // --- Handlers & client cmd extraction ---
-const handlers = createAllHandlers();
+const rawHandlers = createAllHandlers();
+const handlers = wrapHandlers(rawHandlers, perfMonitor);
 const clientCmds = extractClientCmds(handlers);
 
 // --- Internal TcpServer (for other services to call, e.g. lobbysvr) ---
@@ -58,12 +67,31 @@ gatewayManager.createClients();
 gatewayManager.registerSystemHandlers();
 gatewayManager.connectAll();
 
-logger.info('Room service starting...');
+// --- 启动性能监控 ---
+perfMonitor.startReporter(10000, logger);
+
+// --- 启用 UDP 上报到 perfsvr（如果配置了 perfsvr） ---
+if (config.perfsvr) {
+  perfMonitor.startUdpReporter({
+    serviceId: config.room.serviceId,
+    serviceType: config.room.serviceType,
+    perfSvrHost: '127.0.0.1',
+    perfSvrPort: config.perfsvr.udpPort,
+    intervalMs: 10000,
+  });
+logger.info(__LOGSITE__, `UDP perf reporter enabled -> 127.0.0.1:${config.perfsvr.udpPort}`);
+}
+
+logger.info(__LOGSITE__, 'Room service starting...');
 
 // --- Lifecycle ---
 const lifecycle = new Lifecycle({ logger });
+lifecycle.onShutdown('logger', () => logger.close());
 lifecycle.onShutdown('random-value', () => randomValueSystem.stop());
+lifecycle.onShutdown('perf-monitor', () => {
+  perfMonitor.stopUdpReporter();
+  perfMonitor.stopReporter();
+});
 lifecycle.onShutdown('internal-server', () => internalServer.stop());
 lifecycle.onShutdown('gateway-clients', () => gatewayManager.disconnectAll());
-lifecycle.onShutdown('logger', () => logger.close());
 lifecycle.install();

@@ -58,12 +58,12 @@ export class ClientManager {
   pushTo(logicId: bigint, msgType: number, payload: Buffer): void {
     const player = this.players.get(logicId);
     if (!player) {
-      this.logger.warn(`Cannot push to logicId=${logicId}, player not found`);
+this.logger.warn(__LOGSITE__, `Cannot push to logicId=${logicId}, player not found`);
       return;
     }
     const targetGateway = this.gatewayManager.getGatewayClient(player.gatewayNodeId);
     if (!targetGateway) {
-      this.logger.warn(`Cannot push to logicId=${logicId}, gateway nodeId=${player.gatewayNodeId} not connected`);
+this.logger.warn(__LOGSITE__, `Cannot push to logicId=${logicId}, gateway nodeId=${player.gatewayNodeId} not connected`);
       return;
     }
     targetGateway.sendFrame(

@@ -45,7 +45,7 @@ export class ClientConnection {
     const logicId = this.allocLogicId();
     this.logicIdByConnId.set(connectionId, logicId);
     this.connIdByLogicId.set(logicId, connectionId);
-    this.logger.info(`Client connected: connId=${connectionId}, logicId=${logicId}`);
+this.logger.info(__LOGSITE__, `Client connected: connId=${connectionId}, logicId=${logicId}`);
 
     this.broadcastClientEvent(MsgType.CLIENT_CONNECTED, logicId);
     return logicId;
@@ -62,7 +62,7 @@ export class ClientConnection {
     if (logicId !== undefined) {
       this.logicIdByConnId.delete(connectionId);
       this.connIdByLogicId.delete(logicId);
-      this.logger.info(`Client disconnected: connId=${connectionId}, logicId=${logicId}`);
+this.logger.info(__LOGSITE__, `Client disconnected: connId=${connectionId}, logicId=${logicId}`);
 
       this.broadcastClientEvent(MsgType.CLIENT_DISCONNECTED, logicId);
     }

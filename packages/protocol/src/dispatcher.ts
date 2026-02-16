@@ -29,7 +29,7 @@ export class MessageDispatcher {
   async dispatch(header: Header, payload: Buffer): Promise<void> {
     const handle = this.handlers.get(header.msgType);
     if (!handle) {
-      this.logger.warn(`No handler for msgType 0x${header.msgType.toString(16).padStart(4, '0')}`);
+this.logger.warn(__LOGSITE__, `No handler for msgType 0x${header.msgType.toString(16).padStart(4, '0')}`);
       return;
     }
 
@@ -37,7 +37,7 @@ export class MessageDispatcher {
     try {
       await handle(header, payload, ctx);
     } catch (err) {
-      this.logger.error(`Handler error for msgType 0x${header.msgType.toString(16).padStart(4, '0')}: ${err instanceof Error ? err.message : err}`);
+this.logger.error(__LOGSITE__, `Handler error for msgType 0x${header.msgType.toString(16).padStart(4, '0')}: ${err instanceof Error ? err.message : err}`);
     }
   }
 }

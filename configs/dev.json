@@ -31,5 +31,9 @@
     "udpPort": 9200,
     "logLevel": "debug",
     "logDir": "logs"
+  },
+  "perfsvr": {
+    "udpPort": 9400,
+    "httpPort": 9401
   }
 }

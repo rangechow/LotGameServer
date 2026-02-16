@@ -67,7 +67,8 @@ export class DownlinkRouter {
   private handleDownlinkMessage(header: Header, payload: Buffer): void {
     // Validate destId matches our nodeId
     if (header.destId !== this.nodeId) {
-      this.logger.warn(
+this.logger.warn(
+        __LOGSITE__,
         `Downlink destId mismatch: got ${header.destId}, expected ${this.nodeId}. Dropping.`,
       );
       return;
@@ -76,7 +77,7 @@ export class DownlinkRouter {
     // Find client connection by logicId
     const connId = this.clientConnection.getConnectionId(header.logicId);
     if (!connId) {
-      this.logger.warn(`Downlink: logicId ${header.logicId} not found, dropping response`);
+this.logger.warn(__LOGSITE__, `Downlink: logicId ${header.logicId} not found, dropping response`);
       return;
     }
 

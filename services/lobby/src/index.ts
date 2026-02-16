@@ -5,6 +5,7 @@ import { Lifecycle } from '../../../packages/lifecycle/src';
 import { InternalNodeManager } from '../../../packages/internal-node/src';
 import { GatewayManager } from '../../../packages/gateway-client/src';
 import { extractClientCmds } from '../../../packages/handler-registry/src';
+import { PerfMonitor, wrapHandlers } from '../../../packages/perf-monitor/src';
 import { ClientManager } from './systems/client-manager';
 import { initContext } from './systems/service-context';
 import { createAllHandlers } from './handlers';
@@ -29,6 +30,10 @@ const configSchema = z.object({
   logsvr: z.object({
     udpPort: z.number().int().min(1).max(65535),
   }),
+  perfsvr: z.object({
+    udpPort: z.number().int().min(1).max(65535),
+    httpPort: z.number().int().min(1).max(65535),
+  }).optional(),
 });
 
 const config = loadConfig(configSchema);
@@ -45,8 +50,12 @@ const internalNodeManager = new InternalNodeManager(
 // --- Initialize service context ---
 initContext({ logger, internalNodeManager });
 
+// --- Performance Monitor ---
+const perfMonitor = new PerfMonitor();
+
 // --- Handlers & client cmd extraction ---
-const handlers = createAllHandlers();
+const rawHandlers = createAllHandlers();
+const handlers = wrapHandlers(rawHandlers, perfMonitor);
 const clientCmds = extractClientCmds(handlers);
 
 // --- Systems ---
@@ -60,12 +69,12 @@ for (const client of gatewayManager.getClients()) {
   // Client lifecycle events
   client.register(MsgType.CLIENT_CONNECTED, (header) => {
     clientManager.addClient(header.logicId, header.srcId);
-    logger.info(`Client online: logicId=${header.logicId} (total: ${clientManager.onlineCount})`);
+logger.info(__LOGSITE__, `Client online: logicId=${header.logicId} (total: ${clientManager.onlineCount})`);
   });
 
   client.register(MsgType.CLIENT_DISCONNECTED, (header) => {
     clientManager.removeClient(header.logicId);
-    logger.info(`Client offline: logicId=${header.logicId} (total: ${clientManager.onlineCount})`);
+logger.info(__LOGSITE__, `Client offline: logicId=${header.logicId} (total: ${clientManager.onlineCount})`);
   });
 
   // Business message handlers
@@ -80,12 +89,30 @@ gatewayManager.registerSystemHandlers();
 // --- Start: connect to all Gateways and internal nodes ---
 internalNodeManager.connectAll();
 gatewayManager.connectAll();
-logger.info('Lobby service starting...');
+perfMonitor.startReporter(10000, logger);
+
+// --- 启用 UDP 上报到 perfsvr（如果配置了 perfsvr） ---
+if (config.perfsvr) {
+  perfMonitor.startUdpReporter({
+    serviceId: config.lobby.serviceId,
+    serviceType: config.lobby.serviceType,
+    perfSvrHost: '127.0.0.1',
+    perfSvrPort: config.perfsvr.udpPort,
+    intervalMs: 10000,
+  });
+logger.info(__LOGSITE__, `UDP perf reporter enabled -> 127.0.0.1:${config.perfsvr.udpPort}`);
+}
+
+logger.info(__LOGSITE__, 'Lobby service starting...');
 
 // --- Lifecycle ---
 const lifecycle = new Lifecycle({ logger });
 lifecycle.onShutdown('logger', () => logger.close());
 lifecycle.onShutdown('internal-nodes', () => internalNodeManager.disconnectAll());
+lifecycle.onShutdown('perf-monitor', () => {
+  perfMonitor.stopUdpReporter();
+  perfMonitor.stopReporter();
+});
 lifecycle.onShutdown('gateway-clients', () => {
   gatewayManager.disconnectAll();
   clientManager.clear();
