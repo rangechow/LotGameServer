@@ -56,4 +56,23 @@ export function loadConfig<T>(schema: z.ZodType<T>): T {
   return result.data;
 }
 
+/** 连接池配置 schema */
+export const PoolConfigSchema = z.object({
+  min: z.number().int().min(0).default(1),
+  max: z.number().int().min(1).default(5),
+});
+
+/** 数据库配置 schema（可选字段，gateway/logsvr/perfsvr 不需要数据库） */
+export const DbConfigSchema = z.object({
+  host: z.string(),
+  port: z.number().int().default(5432),
+  database: z.string(),
+  user: z.string(),
+  password: z.string(),
+  pool: PoolConfigSchema.optional(),
+});
+
+/** 数据库配置类型 */
+export type DbConfig = z.infer<typeof DbConfigSchema>;
+
 export { z } from 'zod';

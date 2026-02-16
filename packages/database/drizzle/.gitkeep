@@ -1,0 +1,2 @@
+# 此目录由 drizzle-kit 生成的迁移文件使用
+# 初始为空，运行 npm run db:generate 后会在此生成迁移文件

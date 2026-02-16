@@ -35,5 +35,16 @@
   "perfsvr": {
     "udpPort": 9400,
     "httpPort": 9401
+  },
+  "db": {
+    "host": "127.0.0.1",
+    "port": 5432,
+    "database": "game_dev",
+    "user": "dev",
+    "password": "dev123",
+    "pool": {
+      "min": 1,
+      "max": 5
+    }
   }
 }

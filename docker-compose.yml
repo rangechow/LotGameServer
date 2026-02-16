@@ -1,0 +1,20 @@
+version: '3.8'
+
+services:
+  # PostgreSQL 数据库服务（本地开发环境）
+  postgres:
+    image: postgres:17.8
+    container_name: easy_server_postgres
+    restart: unless-stopped
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_DB: game_dev
+      POSTGRES_USER: dev
+      POSTGRES_PASSWORD: dev123
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+volumes:
+  pgdata:
+    driver: local
