@@ -84,9 +84,13 @@ const clientManager = new ClientManager({ nodeId: config.lobby.nodeId }, logger,
 // --- Register handlers on each gateway client ---
 for (const client of gatewayManager.getClients()) {
   // Client lifecycle events
-  client.register(MsgType.CLIENT_CONNECTED, (header) => {
-    clientManager.addClient(header.logicId, header.srcId);
+  client.register(MsgType.CLIENT_CONNECTED, async (header) => {
+    try {
+      await clientManager.addClient(header.logicId, header.srcId);
 logger.info(__LOGSITE__, `Client online: logicId=${header.logicId} (total: ${clientManager.onlineCount})`);
+    } catch (err) {
+logger.error(__LOGSITE__, `Failed to add client logicId=${header.logicId}: ${err instanceof Error ? err.message : err}`);
+    }
   });
 
   client.register(MsgType.CLIENT_DISCONNECTED, (header) => {

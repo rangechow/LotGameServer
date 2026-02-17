@@ -1,5 +1,5 @@
 import { create, toBinary, fromBinary, type MessageInitShape } from '@bufbuild/protobuf';
-import { PlayerDataSchema, type PlayerData } from '@packages/protocol/src/index';
+import { PlayerDataSchema, type PlayerData } from '../../../../packages/protocol/src/index';
 import type { Database } from '../../../../packages/database/src';
 import { casUpsert, type CasResult } from '../../../../packages/database/src';
 

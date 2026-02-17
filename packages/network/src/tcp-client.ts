@@ -79,7 +79,9 @@ logger.info(__LOGSITE__, `Connecting to ${host}:${port}...`);
 
     const decoder = new FrameDecoder(
       (header, payload) => {
-        this.dispatch(header, payload, sendFrame);
+        this.dispatch(header, payload, sendFrame).catch((err) => {
+          logger.error(__LOGSITE__, `Dispatch error: ${err instanceof Error ? err.message : err}`);
+        });
       },
       (err) => {
 logger.error(__LOGSITE__, `Frame decode error: ${err.message}`);

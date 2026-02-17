@@ -76,7 +76,9 @@ logger.info(__LOGSITE__, `Peer connected: ${peerId}`);
 
       const decoder = new FrameDecoder(
         (header, payload) => {
-          this.dispatch(header, payload, peerSendFrame, peerId);
+          this.dispatch(header, payload, peerSendFrame, peerId).catch((err) => {
+            logger.error(__LOGSITE__, `Dispatch error from ${peerId}: ${err instanceof Error ? err.message : err}`);
+          });
         },
         (err) => {
 logger.error(__LOGSITE__, `Frame decode error from ${peerId}: ${err.message}`);
