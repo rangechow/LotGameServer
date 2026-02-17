@@ -21,6 +21,7 @@
       "@services/*": ["services/*"],
       "@configs/*": ["configs/*"],
       "@rangechow/game-protocol": ["../game-shared/packages/game-protocol/dist/cjs"],
+      "@rangechow/game-config": ["../game-shared/packages/game-config/dist/cjs"],
       "@rangechow/network/server": ["../game-shared/packages/network/dist/cjs/server"]
     }
   },

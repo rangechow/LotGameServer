@@ -35,6 +35,7 @@
     "@bufbuild/protobuf": "^2.11.0",
     "@rangechow/game-events": "file:../game-shared/packages/game-events",
     "@rangechow/game-protocol": "file:../game-shared/packages/game-protocol",
+    "@rangechow/game-config": "file:../game-shared/packages/game-config",
     "@rangechow/network": "file:../game-shared/packages/network",
     "@rangechow/protocol": "file:../game-shared/packages/protocol",
     "drizzle-orm": "^0.39.0",

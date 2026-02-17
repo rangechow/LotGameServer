@@ -1,5 +1,6 @@
 import { loadConfig, z } from '../../../packages/config/src';
 import { initLogger, createLogger } from '../../../packages/logger/src';
+import { preloadAll } from '@rangechow/game-config';
 import { TcpServer } from '../../../packages/network/src';
 import { Lifecycle } from '../../../packages/lifecycle/src';
 import { GatewayManager } from '../../../packages/gateway-client/src';
@@ -34,6 +35,13 @@ const configSchema = z.object({
 const config = loadConfig(configSchema);
 initLogger({ udpPort: config.logsvr.udpPort });
 const logger = createLogger('room', config.room.logLevel);
+
+// --- 预加载游戏配置表 ---
+preloadAll().then(() => {
+  logger.info(__LOGSITE__, '游戏配置表预加载完成');
+}).catch((err) => {
+  logger.error(__LOGSITE__, `游戏配置表预加载失败: ${err.message}`);
+});
 
 // --- Random Value System ---
 const randomValueSystem = new RandomValueSystem(logger);

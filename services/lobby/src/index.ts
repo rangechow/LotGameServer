@@ -1,5 +1,6 @@
 import { loadConfig, z, DbConfigSchema } from '../../../packages/config/src';
 import { initLogger, createLogger } from '../../../packages/logger/src';
+import { preloadAll } from '@rangechow/game-config';
 import { createDatabase, type Database } from '../../../packages/database/src';
 import { MsgType, SystemMsgType } from '../../../packages/protocol/src';
 import { Lifecycle } from '../../../packages/lifecycle/src';
@@ -41,6 +42,13 @@ const configSchema = z.object({
 const config = loadConfig(configSchema);
 initLogger({ udpPort: config.logsvr.udpPort });
 const logger = createLogger('lobby', config.lobby.logLevel);
+
+// --- 预加载游戏配置表 ---
+preloadAll().then(() => {
+  logger.info(__LOGSITE__, '游戏配置表预加载完成');
+}).catch((err) => {
+  logger.error(__LOGSITE__, `游戏配置表预加载失败: ${err.message}`);
+});
 
 // --- Internal Node Manager (connections to other backend services) ---
 const internalNodeManager = new InternalNodeManager(
