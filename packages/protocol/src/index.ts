@@ -30,22 +30,32 @@ export {
   TextRequestSchema, TextResponseSchema,
   ClickCoordinateRequestSchema, ClickCoordinateResponseSchema,
   MultiplyRequestSchema, MultiplyResponseSchema,
+  PlayerInfoSchema,
+  LoginRequestSchema, LoginResponseSchema,
+  HeartbeatRequestSchema, HeartbeatResponseSchema,
+  LogoutRequestSchema, LogoutResponseSchema,
 } from './proto/generated/apps/netdemo/client-server/messages_pb';
 
 export type {
   TextRequest, TextResponse,
   ClickCoordinateRequest, ClickCoordinateResponse,
   MultiplyRequest, MultiplyResponse,
+  PlayerInfo,
+  LoginRequest, LoginResponse,
+  HeartbeatRequest, HeartbeatResponse,
+  LogoutRequest, LogoutResponse,
 } from './proto/generated/apps/netdemo/client-server/messages_pb';
 
 export {
   ServiceRegisterRequestSchema, ServiceRegisterResponseSchema,
   GetRandomValueRequestSchema, GetRandomValueResponseSchema,
+  NotifyLoginSuccessSchema, NotifyLogoutSchema,
 } from './proto/generated/service-internal/messages_pb';
 
 export type {
   ServiceRegisterRequest, ServiceRegisterResponse,
   GetRandomValueRequest, GetRandomValueResponse,
+  NotifyLoginSuccess, NotifyLogout,
 } from './proto/generated/service-internal/messages_pb';
 
 // Models: PlayerData for database persistence

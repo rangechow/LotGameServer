@@ -1,7 +1,7 @@
 import { create, toBinary, fromBinary, type MessageInitShape } from '@bufbuild/protobuf';
 import { PlayerDataSchema, type PlayerData } from '../../../../packages/protocol/src/index';
 import type { Database } from '../../../../packages/database/src';
-import { casUpsert, type CasResult } from '../../../../packages/database/src';
+import { casUpsert, casUpdate, type CasResult } from '../../../../packages/database/src';
 
 export type { Database };
 import { players } from '../../../../packages/database/src/schema';
@@ -22,10 +22,12 @@ export class Player {
   // ---- 便捷访问器：直接透传 protobuf 字段 ----
   get logicId(): bigint { return this.data.logicId; }
   get gatewayNodeId(): number { return this.data.gatewayNodeId; }
+  get uid(): bigint { return this.data.uid; }
 
   // ---- 临时字段（不会被持久化到数据库） ----
-  // 示例：lastHeartbeat、连接时间等运行时状态
-  // lastHeartbeat?: number;
+
+  /** 最后一次心跳时间戳（ms），运行时字段，不持久化 */
+  lastHeartbeatTime: number = 0;
 
   /** 乐观锁版本号（运行时字段，不参与 protobuf 序列化） */
   private _version?: number;
@@ -57,12 +59,30 @@ export class Player {
 
   // ---- 数据库访问 ----
 
-  /** 从数据库加载玩家数据，不存在则返回 null */
+  /** 从数据库加载玩家数据（按 logicId），不存在则返回 null */
   static async load(database: Database, logicId: bigint): Promise<Player | null> {
     const result = await database.db
       .select()
       .from(players)
       .where(eq(players.id, logicId))
+      .limit(1);
+
+    if (result.length === 0) {
+      return null;
+    }
+
+    const row = result[0];
+    const player = Player.fromBytes(row.data, row.version);
+    player._database = database;
+    return player;
+  }
+
+  /** 从数据库按 uid 加载玩家数据，不存在则返回 null */
+  static async loadByUid(database: Database, uid: bigint): Promise<Player | null> {
+    const result = await database.db
+      .select()
+      .from(players)
+      .where(eq(players.uid, uid))
       .limit(1);
 
     if (result.length === 0) {
@@ -86,8 +106,35 @@ export class Player {
       table: players,
       where: eq(players.id, this.logicId),
       currentVersion: this._version,
-      values: { id: this.logicId, data },
-      set: { data },
+      values: { id: this.logicId, uid: this.uid || null, data },
+      set: { data, uid: this.uid || null },
+    });
+
+    if (result.success) {
+      this._version = result.newVersion;
+    }
+
+    return result;
+  }
+
+  /**
+   * CAS 更新已有记录，使用 oldLogicId 定位 DB 行，同时将 id 更新为当前 logicId。
+   * 适用于玩家重新登录时 logicId 发生变化的场景。
+   */
+  async saveAs(oldLogicId: bigint): Promise<CasResult> {
+    if (!this._database) {
+      throw new Error(`Player.saveAs() 需要 database 实例: logicId=${this.logicId}`);
+    }
+    if (this._version === undefined || this._version === 0) {
+      throw new Error(`Player.saveAs() 需要有效的 currentVersion: logicId=${this.logicId}`);
+    }
+    const data = this.toBytes();
+    const result = await casUpdate({
+      db: this._database.db,
+      table: players,
+      where: eq(players.id, oldLogicId),
+      currentVersion: this._version,
+      set: { id: this.logicId, data, uid: this.uid || null },
     });
 
     if (result.success) {

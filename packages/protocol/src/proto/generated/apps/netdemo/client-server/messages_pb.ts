@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file apps/netdemo/client-server/messages.proto.
  */
 export const file_apps_netdemo_client_server_messages: GenFile = /*@__PURE__*/
-  fileDesc("CilhcHBzL25ldGRlbW8vY2xpZW50LXNlcnZlci9tZXNzYWdlcy5wcm90bxIKbmV0ZGVtb21zZyIbCgtUZXh0UmVxdWVzdBIMCgR0ZXh0GAEgASgJIhwKDFRleHRSZXNwb25zZRIMCgR0ZXh0GAEgASgJIi4KFkNsaWNrQ29vcmRpbmF0ZVJlcXVlc3QSCQoBeBgBIAEoBRIJCgF5GAIgASgFIiYKF0NsaWNrQ29vcmRpbmF0ZVJlc3BvbnNlEgsKA3JldBgBIAEoBSIgCg9NdWx0aXBseVJlcXVlc3QSDQoFdmFsdWUYASABKAUiIgoQTXVsdGlwbHlSZXNwb25zZRIOCgZyZXN1bHQYASABKAViBnByb3RvMw");
+  fileDesc("CilhcHBzL25ldGRlbW8vY2xpZW50LXNlcnZlci9tZXNzYWdlcy5wcm90bxIKbmV0ZGVtb21zZyIbCgtUZXh0UmVxdWVzdBIMCgR0ZXh0GAEgASgJIhwKDFRleHRSZXNwb25zZRIMCgR0ZXh0GAEgASgJIi4KFkNsaWNrQ29vcmRpbmF0ZVJlcXVlc3QSCQoBeBgBIAEoBRIJCgF5GAIgASgFIiYKF0NsaWNrQ29vcmRpbmF0ZVJlc3BvbnNlEgsKA3JldBgBIAEoBSIgCg9NdWx0aXBseVJlcXVlc3QSDQoFdmFsdWUYASABKAUiIgoQTXVsdGlwbHlSZXNwb25zZRIOCgZyZXN1bHQYASABKAUiGQoKUGxheWVySW5mbxILCgN1aWQYASABKAMiGwoMTG9naW5SZXF1ZXN0EgsKA3VpZBgBIAEoAyJZCg1Mb2dpblJlc3BvbnNlEgsKA3JldBgBIAEoBRITCgtzZXJ2ZXJfdGltZRgCIAEoAxImCgZwbGF5ZXIYAyABKAsyFi5uZXRkZW1vbXNnLlBsYXllckluZm8iEgoQSGVhcnRiZWF0UmVxdWVzdCIoChFIZWFydGJlYXRSZXNwb25zZRITCgtzZXJ2ZXJfdGltZRgBIAEoAyIPCg1Mb2dvdXRSZXF1ZXN0Ih0KDkxvZ291dFJlc3BvbnNlEgsKA3JldBgBIAEoBWIGcHJvdG8z");
 
 /**
  * @generated from message netdemomsg.TextRequest
@@ -118,4 +118,125 @@ export type MultiplyResponse = Message<"netdemomsg.MultiplyResponse"> & {
  */
 export const MultiplyResponseSchema: GenMessage<MultiplyResponse> = /*@__PURE__*/
   messageDesc(file_apps_netdemo_client_server_messages, 5);
+
+/**
+ * @generated from message netdemomsg.PlayerInfo
+ */
+export type PlayerInfo = Message<"netdemomsg.PlayerInfo"> & {
+  /**
+   * @generated from field: int64 uid = 1;
+   */
+  uid: bigint;
+};
+
+/**
+ * Describes the message netdemomsg.PlayerInfo.
+ * Use `create(PlayerInfoSchema)` to create a new message.
+ */
+export const PlayerInfoSchema: GenMessage<PlayerInfo> = /*@__PURE__*/
+  messageDesc(file_apps_netdemo_client_server_messages, 6);
+
+/**
+ * @generated from message netdemomsg.LoginRequest
+ */
+export type LoginRequest = Message<"netdemomsg.LoginRequest"> & {
+  /**
+   * @generated from field: int64 uid = 1;
+   */
+  uid: bigint;
+};
+
+/**
+ * Describes the message netdemomsg.LoginRequest.
+ * Use `create(LoginRequestSchema)` to create a new message.
+ */
+export const LoginRequestSchema: GenMessage<LoginRequest> = /*@__PURE__*/
+  messageDesc(file_apps_netdemo_client_server_messages, 7);
+
+/**
+ * @generated from message netdemomsg.LoginResponse
+ */
+export type LoginResponse = Message<"netdemomsg.LoginResponse"> & {
+  /**
+   * @generated from field: int32 ret = 1;
+   */
+  ret: number;
+
+  /**
+   * @generated from field: int64 server_time = 2;
+   */
+  serverTime: bigint;
+
+  /**
+   * @generated from field: netdemomsg.PlayerInfo player = 3;
+   */
+  player?: PlayerInfo;
+};
+
+/**
+ * Describes the message netdemomsg.LoginResponse.
+ * Use `create(LoginResponseSchema)` to create a new message.
+ */
+export const LoginResponseSchema: GenMessage<LoginResponse> = /*@__PURE__*/
+  messageDesc(file_apps_netdemo_client_server_messages, 8);
+
+/**
+ * @generated from message netdemomsg.HeartbeatRequest
+ */
+export type HeartbeatRequest = Message<"netdemomsg.HeartbeatRequest"> & {
+};
+
+/**
+ * Describes the message netdemomsg.HeartbeatRequest.
+ * Use `create(HeartbeatRequestSchema)` to create a new message.
+ */
+export const HeartbeatRequestSchema: GenMessage<HeartbeatRequest> = /*@__PURE__*/
+  messageDesc(file_apps_netdemo_client_server_messages, 9);
+
+/**
+ * @generated from message netdemomsg.HeartbeatResponse
+ */
+export type HeartbeatResponse = Message<"netdemomsg.HeartbeatResponse"> & {
+  /**
+   * @generated from field: int64 server_time = 1;
+   */
+  serverTime: bigint;
+};
+
+/**
+ * Describes the message netdemomsg.HeartbeatResponse.
+ * Use `create(HeartbeatResponseSchema)` to create a new message.
+ */
+export const HeartbeatResponseSchema: GenMessage<HeartbeatResponse> = /*@__PURE__*/
+  messageDesc(file_apps_netdemo_client_server_messages, 10);
+
+/**
+ * @generated from message netdemomsg.LogoutRequest
+ */
+export type LogoutRequest = Message<"netdemomsg.LogoutRequest"> & {
+};
+
+/**
+ * Describes the message netdemomsg.LogoutRequest.
+ * Use `create(LogoutRequestSchema)` to create a new message.
+ */
+export const LogoutRequestSchema: GenMessage<LogoutRequest> = /*@__PURE__*/
+  messageDesc(file_apps_netdemo_client_server_messages, 11);
+
+/**
+ * @generated from message netdemomsg.LogoutResponse
+ */
+export type LogoutResponse = Message<"netdemomsg.LogoutResponse"> & {
+  /**
+   * @generated from field: int32 ret = 1;
+   */
+  ret: number;
+};
+
+/**
+ * Describes the message netdemomsg.LogoutResponse.
+ * Use `create(LogoutResponseSchema)` to create a new message.
+ */
+export const LogoutResponseSchema: GenMessage<LogoutResponse> = /*@__PURE__*/
+  messageDesc(file_apps_netdemo_client_server_messages, 12);
 

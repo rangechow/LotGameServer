@@ -15,6 +15,8 @@ export interface HandlerContext {
   replyProto: (msgType: number, message: Record<string, unknown>) => void;
   /** 通过 cmd 自动查找 Schema 进行 protobuf 编码并推送 */
   pushProto: (logicId: bigint, msgType: number, message: Record<string, unknown>) => void;
+  /** Send a pre-built header + payload directly. Useful when reply() srcId/destId swap is not desired. */
+  sendDirect: (header: Header, payload: Buffer) => void;
 }
 
 export interface MessageHandler {
@@ -69,6 +71,9 @@ export function createHandlerContext(
       const msg = create(schema, message as any);
       const payload = Buffer.from(toBinary(schema, msg));
       this.push(logicId, msgType, payload);
+    },
+    sendDirect(directHeader: Header, payload: Buffer): void {
+      sendFrame(encodeFrame(directHeader, payload));
     },
   };
 }

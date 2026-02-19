@@ -20,12 +20,15 @@ Lobby service 的 handler 注册 SHALL 通过 `createAllHandlers()` 返回 `Hand
 | TEXT_REQ | text.handler.ts | textHandler |
 | CLICK_COORDINATE_REQ | click.handler.ts | clickHandler |
 | MULTIPLY_REQ | multiply.handler.ts | multiplyHandler |
+| LOGIN_REQ | login.handler.ts | loginHandler |
+| HEARTBEAT_REQ | heartbeat.handler.ts | heartbeatHandler |
+| LOGOUT_REQ | logout.handler.ts | logoutHandler |
 
 系统消息（CLIENT_CONNECTED, CLIENT_DISCONNECTED, SERVICE_REGISTER_RESP）SHALL 在 index.ts 和 GatewayManager 中处理，不作为独立 handler 文件。
 
 #### Scenario: createAllHandlers 返回映射
 - **WHEN** 调用 `createAllHandlers()`
-- **THEN** SHALL 返回 HandlerDef 数组，包含 `MsgType.TEXT_REQ` → textHandler、`MsgType.CLICK_COORDINATE_REQ` → clickHandler、`MsgType.MULTIPLY_REQ` → multiplyHandler 的映射
+- **THEN** SHALL 返回 HandlerDef 数组，包含所有 6 个消息类型的映射
 
 #### Scenario: Handler 注册
 - **WHEN** `index.ts` 获取 `createAllHandlers()` 返回的 HandlerDef 数组
@@ -113,6 +116,15 @@ ClientManager SHALL 作为服务级单例 system，封装在线客户端管理�
 - **WHEN** `casUpsert` 返回 `{ success: false }`（版本冲突）
 - **THEN** SHALL 记录 warn 级别日志，包含 logicId 和冲突信息
 
+### Requirement: ClientManager 支持登出回调
+
+ClientManager SHALL 提供 `performLogout(logicId)` 方法，执行通用登出逻辑（移除玩家 + 发送 NOTIFY_LOGOUT），供 logoutHandler 和心跳超时检测复用。
+
+#### Scenario: performLogout 执行
+- **WHEN** 调用 `performLogout(logicId)`
+- **THEN** SHALL 从 players map 中移除该玩家
+- **AND** SHALL 通过 gatewayManager 向对应 gateway 发送 NOTIFY_LOGOUT { logicId }
+
 ### Requirement: Player 数据模型
 
 Player SHALL 定义在 `models/player.ts` 中，作为在线客户端的数据结构。
@@ -138,13 +150,19 @@ Player SHALL 定义在 `models/player.ts` 中，作为在线客户端的数据�
 
 ### Requirement: Lobby service-context 定义
 
-Lobby SHALL 在 `systems/service-context.ts` 中定义服务上下文，导出 logger 和 internalNodeManager 引用。
+Lobby SHALL 在 `systems/service-context.ts` 中定义服务上下文，导出 logger、internalNodeManager、clientManager 和 database 引用。
 
 #### Scenario: service-context 内容
 - **WHEN** 检查 lobby 的 `systems/service-context.ts`
 - **THEN** SHALL 导出 `logger: Logger`
 - **AND** SHALL 导出 `internalNodeManager: InternalNodeManager`
+- **AND** SHALL 导出 `clientManager: ClientManager`
+- **AND** SHALL 导出 `database`
 - **AND** SHALL 导出 `initContext(deps)` 函数
+
+#### Scenario: handler 访问 clientManager
+- **WHEN** loginHandler/heartbeatHandler/logoutHandler 需要操作玩家状态
+- **THEN** SHALL 通过 service-context 导入的 clientManager 访问
 
 #### Scenario: index.ts 初始化 context
 - **WHEN** Lobby 服务启动

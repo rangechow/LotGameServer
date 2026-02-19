@@ -1,9 +1,19 @@
-import { decodeWsFrame, createHeader } from '../../../../packages/protocol/src';
+import { decodeWsFrame, createHeader, MsgType } from '../../../../packages/protocol/src';
 import type { TcpServer } from '../../../../packages/network/src';
 import type { ServiceRegistry } from '../../../../packages/service-registry/src';
 import type { Logger } from '../../../../packages/logger/src';
 import type { WebSocketServerTransport } from '@rangechow/network/server';
 import type { ClientConnection } from './client-connection';
+import { SessionState } from '../models/client-session';
+
+/** Ordered state values for comparison (higher = more permissive) */
+const STATE_ORDER: Record<SessionState, number> = {
+  [SessionState.New]: 0,
+  [SessionState.Authenticated]: 1,
+  [SessionState.LoggedIn]: 2,
+  [SessionState.Disconnecting]: 3,
+  [SessionState.Disconnected]: 4,
+};
 
 /**
  * Handles the uplink path: client -> gateway -> backend service.
@@ -73,6 +83,27 @@ this.logger.warn(__LOGSITE__, `Unknown connectionId=${connectionId}, dropping up
     } catch (err) {
 this.logger.error(__LOGSITE__, `Failed to decode WS frame from ${connectionId}: ${err instanceof Error ? err.message : err}`);
       return;
+    }
+
+    // --- Session state check ---
+    const session = this.clientConnection.getSession(logicId);
+    if (!session) {
+this.logger.warn(__LOGSITE__, `Uplink: no session for logicId=${logicId}, dropping cmd 0x${msgCmd.toString(16)}`);
+      return;
+    }
+
+    if (msgCmd === MsgType.LOGIN_REQ) {
+      // LOGIN_REQ requires state >= Authenticated
+      if (STATE_ORDER[session.state] < STATE_ORDER[SessionState.Authenticated]) {
+this.logger.warn(__LOGSITE__, `Uplink: LOGIN_REQ rejected, logicId=${logicId} state=${session.state} (need >= Authenticated)`);
+        return;
+      }
+    } else {
+      // All other business messages require state >= LoggedIn
+      if (STATE_ORDER[session.state] < STATE_ORDER[SessionState.LoggedIn]) {
+this.logger.warn(__LOGSITE__, `Uplink: cmd 0x${msgCmd.toString(16)} rejected, logicId=${logicId} state=${session.state} (need >= LoggedIn)`);
+        return;
+      }
     }
 
     // Look up which service type handles this cmd

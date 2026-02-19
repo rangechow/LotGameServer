@@ -9,7 +9,7 @@ import { GatewayManager } from '../../../packages/gateway-client/src';
 import { extractClientCmds } from '../../../packages/handler-registry/src';
 import { PerfMonitor, wrapHandlers } from '../../../packages/perf-monitor/src';
 import { ClientManager } from './systems/client-manager';
-import { initContext } from './systems/service-context';
+import { initContext, setClientManager } from './systems/service-context';
 import { createAllHandlers } from './handlers';
 
 // --- Config ---
@@ -57,8 +57,15 @@ const internalNodeManager = new InternalNodeManager(
   [SystemMsgType.GET_RANDOM_VALUE_RESP],
 );
 
-// --- Initialize service context ---
-initContext({ logger, internalNodeManager });
+// --- Database（可选） ---
+let database: Database | undefined;
+if (config.db) {
+  database = createDatabase(config.db);
+  logger.info(__LOGSITE__, `数据库连接已初始化: ${config.db.host}:${config.db.port}/${config.db.database}`);
+}
+
+// --- Initialize service context (database early, clientManager late) ---
+initContext({ logger, internalNodeManager, database });
 
 // --- Performance Monitor ---
 const perfMonitor = new PerfMonitor();
@@ -68,29 +75,21 @@ const rawHandlers = createAllHandlers();
 const handlers = wrapHandlers(rawHandlers, perfMonitor);
 const clientCmds = extractClientCmds(handlers);
 
-// --- Database（可选） ---
-let database: Database | undefined;
-if (config.db) {
-  database = createDatabase(config.db);
-  logger.info(__LOGSITE__, `数据库连接已初始化: ${config.db.host}:${config.db.port}/${config.db.database}`);
-}
-
 // --- Systems ---
 const gatewayManager = new GatewayManager(config.lobby, logger, clientCmds);
 gatewayManager.createClients();
 
 const clientManager = new ClientManager({ nodeId: config.lobby.nodeId }, logger, gatewayManager, database);
+// Late-bind clientManager into service context (resolves circular dependency)
+setClientManager(clientManager);
 
 // --- Register handlers on each gateway client ---
 for (const client of gatewayManager.getClients()) {
   // Client lifecycle events
+  // Note: CLIENT_CONNECTED only logs. Player creation and DB persistence
+  // are handled by loginHandler. The legacy addClient() path is not used.
   client.register(MsgType.CLIENT_CONNECTED, async (header) => {
-    try {
-      await clientManager.addClient(header.logicId, header.srcId);
-logger.info(__LOGSITE__, `Client online: logicId=${header.logicId} (total: ${clientManager.onlineCount})`);
-    } catch (err) {
-logger.error(__LOGSITE__, `Failed to add client logicId=${header.logicId}: ${err instanceof Error ? err.message : err}`);
-    }
+logger.info(__LOGSITE__, `Client online: logicId=${header.logicId}`);
   });
 
   client.register(MsgType.CLIENT_DISCONNECTED, (header) => {
@@ -111,6 +110,9 @@ gatewayManager.registerSystemHandlers();
 internalNodeManager.connectAll();
 gatewayManager.connectAll();
 perfMonitor.startReporter(10000, logger);
+
+// --- Start heartbeat timeout scan ---
+clientManager.startHeartbeatScan();
 
 // --- 启用 UDP 上报到 perfsvr（如果配置了 perfsvr） ---
 if (config.perfsvr) {
@@ -133,6 +135,9 @@ lifecycle.onShutdown('internal-nodes', () => internalNodeManager.disconnectAll()
 lifecycle.onShutdown('perf-monitor', () => {
   perfMonitor.stopUdpReporter();
   perfMonitor.stopReporter();
+});
+lifecycle.onShutdown('heartbeat-scan', () => {
+  clientManager.stopHeartbeatScan();
 });
 lifecycle.onShutdown('gateway-clients', () => {
   gatewayManager.disconnectAll();

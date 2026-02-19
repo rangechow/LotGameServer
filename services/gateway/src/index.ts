@@ -107,6 +107,7 @@ initContext({
   downlinkRouter,
   peerNodeIds,
   config: { nodeId: GATEWAY_NODE_ID },
+  clientConnection,
 });
 
 // ─────────────────────────────────────────────────────────────────────────────

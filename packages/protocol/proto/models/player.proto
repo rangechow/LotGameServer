@@ -7,4 +7,6 @@ message PlayerData {
   int64 logic_id = 1;
   // 网关节点ID
   int32 gateway_node_id = 2;
+  // 玩家唯一标识
+  int64 uid = 3;
 }

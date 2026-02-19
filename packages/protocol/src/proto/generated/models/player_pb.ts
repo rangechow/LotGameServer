@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file models/player.proto.
  */
 export const file_models_player: GenFile = /*@__PURE__*/
-  fileDesc("ChNtb2RlbHMvcGxheWVyLnByb3RvEgZtb2RlbHMiNwoKUGxheWVyRGF0YRIQCghsb2dpY19pZBgBIAEoAxIXCg9nYXRld2F5X25vZGVfaWQYAiABKAViBnByb3RvMw");
+  fileDesc("ChNtb2RlbHMvcGxheWVyLnByb3RvEgZtb2RlbHMiRAoKUGxheWVyRGF0YRIQCghsb2dpY19pZBgBIAEoAxIXCg9nYXRld2F5X25vZGVfaWQYAiABKAUSCwoDdWlkGAMgASgDYgZwcm90bzM");
 
 /**
  * 玩家数据 - 序列化后存入数据库
@@ -31,6 +31,13 @@ export type PlayerData = Message<"models.PlayerData"> & {
    * @generated from field: int32 gateway_node_id = 2;
    */
   gatewayNodeId: number;
+
+  /**
+   * 玩家唯一标识
+   *
+   * @generated from field: int64 uid = 3;
+   */
+  uid: bigint;
 };
 
 /**

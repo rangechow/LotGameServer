@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file service-internal/messages.proto.
  */
 export const file_service_internal_messages: GenFile = /*@__PURE__*/
-  fileDesc("Ch9zZXJ2aWNlLWludGVybmFsL21lc3NhZ2VzLnByb3RvEhBzZXJ2aWNlX2ludGVybmFsIlAKFlNlcnZpY2VSZWdpc3RlclJlcXVlc3QSFAoMc2VydmljZV90eXBlGAEgASgJEhIKCnNlcnZpY2VfaWQYAiABKAkSDAoEY21kcxgDIAMoDSI4ChdTZXJ2aWNlUmVnaXN0ZXJSZXNwb25zZRIMCgRjb2RlGAEgASgFEg8KB21lc3NhZ2UYAiABKAkiFwoVR2V0UmFuZG9tVmFsdWVSZXF1ZXN0IicKFkdldFJhbmRvbVZhbHVlUmVzcG9uc2USDQoFdmFsdWUYASABKAViBnByb3RvMw");
+  fileDesc("Ch9zZXJ2aWNlLWludGVybmFsL21lc3NhZ2VzLnByb3RvEhBzZXJ2aWNlX2ludGVybmFsIlAKFlNlcnZpY2VSZWdpc3RlclJlcXVlc3QSFAoMc2VydmljZV90eXBlGAEgASgJEhIKCnNlcnZpY2VfaWQYAiABKAkSDAoEY21kcxgDIAMoDSI4ChdTZXJ2aWNlUmVnaXN0ZXJSZXNwb25zZRIMCgRjb2RlGAEgASgFEg8KB21lc3NhZ2UYAiABKAkiFwoVR2V0UmFuZG9tVmFsdWVSZXF1ZXN0IicKFkdldFJhbmRvbVZhbHVlUmVzcG9uc2USDQoFdmFsdWUYASABKAUiMwoSTm90aWZ5TG9naW5TdWNjZXNzEhAKCGxvZ2ljX2lkGAEgASgDEgsKA3VpZBgCIAEoAyIgCgxOb3RpZnlMb2dvdXQSEAoIbG9naWNfaWQYASABKANiBnByb3RvMw");
 
 /**
  * @generated from message service_internal.ServiceRegisterRequest
@@ -90,4 +90,43 @@ export type GetRandomValueResponse = Message<"service_internal.GetRandomValueRes
  */
 export const GetRandomValueResponseSchema: GenMessage<GetRandomValueResponse> = /*@__PURE__*/
   messageDesc(file_service_internal_messages, 3);
+
+/**
+ * @generated from message service_internal.NotifyLoginSuccess
+ */
+export type NotifyLoginSuccess = Message<"service_internal.NotifyLoginSuccess"> & {
+  /**
+   * @generated from field: int64 logic_id = 1;
+   */
+  logicId: bigint;
+
+  /**
+   * @generated from field: int64 uid = 2;
+   */
+  uid: bigint;
+};
+
+/**
+ * Describes the message service_internal.NotifyLoginSuccess.
+ * Use `create(NotifyLoginSuccessSchema)` to create a new message.
+ */
+export const NotifyLoginSuccessSchema: GenMessage<NotifyLoginSuccess> = /*@__PURE__*/
+  messageDesc(file_service_internal_messages, 4);
+
+/**
+ * @generated from message service_internal.NotifyLogout
+ */
+export type NotifyLogout = Message<"service_internal.NotifyLogout"> & {
+  /**
+   * @generated from field: int64 logic_id = 1;
+   */
+  logicId: bigint;
+};
+
+/**
+ * Describes the message service_internal.NotifyLogout.
+ * Use `create(NotifyLogoutSchema)` to create a new message.
+ */
+export const NotifyLogoutSchema: GenMessage<NotifyLogout> = /*@__PURE__*/
+  messageDesc(file_service_internal_messages, 5);
 
