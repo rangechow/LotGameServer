@@ -1,4 +1,3 @@
-import type { Logger } from '../../../../packages/logger/src';
 import {
   MsgType,
   createHeader,
@@ -8,6 +7,7 @@ import {
 import { Player, type Database } from '../models/player';
 import type { GatewayManager } from '../../../../packages/gateway-client/src';
 import type { TcpClient } from '../../../../packages/network/src';
+import { logger } from './service-context';
 
 /** Heartbeat scan interval (ms) */
 const HEARTBEAT_SCAN_INTERVAL_MS = 10_000;
@@ -30,7 +30,6 @@ export interface ClientManagerConfig {
  */
 export class ClientManager {
   private readonly config: ClientManagerConfig;
-  private readonly logger: Logger;
   private readonly gatewayManager: GatewayManager;
 
   /** logicId -> Player (tracks all online players and their gateway assignments). */
@@ -42,9 +41,8 @@ export class ClientManager {
   /** Heartbeat timeout scan timer */
   private heartbeatScanTimer?: ReturnType<typeof setInterval>;
 
-  constructor(config: ClientManagerConfig, logger: Logger, gatewayManager: GatewayManager, database?: Database) {
+  constructor(config: ClientManagerConfig, gatewayManager: GatewayManager, database?: Database) {
     this.config = config;
-    this.logger = logger;
     this.gatewayManager = gatewayManager;
     this.database = database;
   }
@@ -58,7 +56,7 @@ export class ClientManager {
       // Use the provided player (from login handler)
       player.lastHeartbeatTime = Date.now();
       this.players.set(logicId, player);
-this.logger.debug(__LOGSITE__, `玩家上线 (login): logicId=${logicId}, gatewayNodeId=${gatewayNodeId}`);
+      logger.debug(`玩家上线 (login): logicId=${logicId}, gatewayNodeId=${gatewayNodeId}`);
       return;
     }
 
@@ -71,14 +69,14 @@ this.logger.debug(__LOGSITE__, `玩家上线 (login): logicId=${logicId}, gatewa
           ...existingPlayer.data,
           gatewayNodeId,
         }, existingPlayer.version, this.database);
-this.logger.debug(__LOGSITE__, `玩家重新上线: logicId=${logicId}, gatewayNodeId=${gatewayNodeId}`);
+        logger.debug(`玩家重新上线: logicId=${logicId}, gatewayNodeId=${gatewayNodeId}`);
       } else {
         newPlayer = Player.create({ logicId, gatewayNodeId }, undefined, this.database);
-this.logger.debug(__LOGSITE__, `新玩家上线: logicId=${logicId}, gatewayNodeId=${gatewayNodeId}`);
+        logger.debug(`新玩家上线: logicId=${logicId}, gatewayNodeId=${gatewayNodeId}`);
       }
     } else {
       newPlayer = Player.create({ logicId, gatewayNodeId });
-this.logger.debug(__LOGSITE__, `玩家上线: logicId=${logicId}, gatewayNodeId=${gatewayNodeId}`);
+      logger.debug(`玩家上线: logicId=${logicId}, gatewayNodeId=${gatewayNodeId}`);
     }
 
     newPlayer.lastHeartbeatTime = Date.now();
@@ -88,10 +86,10 @@ this.logger.debug(__LOGSITE__, `玩家上线: logicId=${logicId}, gatewayNodeId=
     if (this.database) {
       newPlayer.save().then((result) => {
         if (!result.success) {
-this.logger.warn(__LOGSITE__, `CAS 版本冲突: logicId=${logicId}, currentVersion=${newPlayer.version}`);
+          logger.warn(`CAS 版本冲突: logicId=${logicId}, currentVersion=${newPlayer.version}`);
         }
       }).catch((err) => {
-this.logger.warn(__LOGSITE__, `数据库 upsert 玩家失败: logicId=${logicId}, err=${err}`);
+        logger.warn(`数据库 upsert 玩家失败: logicId=${logicId}, err=${err}`);
       });
     }
   }
@@ -103,16 +101,16 @@ this.logger.warn(__LOGSITE__, `数据库 upsert 玩家失败: logicId=${logicId}
       return;
     }
     this.players.delete(logicId);
-this.logger.debug(__LOGSITE__, `玩家下线: logicId=${logicId}`);
+    logger.debug(`玩家下线: logicId=${logicId}`);
     // 异步更新数据库，将 gatewayNodeId 设置为 0
     if (this.database) {
       const offlinePlayer = player.setOffline();
       offlinePlayer.save().then((result) => {
         if (!result.success) {
-this.logger.warn(__LOGSITE__, `CAS 版本冲突: logicId=${logicId}, currentVersion=${player.version}`);
+          logger.warn(`CAS 版本冲突: logicId=${logicId}, currentVersion=${player.version}`);
         }
       }).catch((err) => {
-this.logger.warn(__LOGSITE__, `数据库设置玩家离线失败: logicId=${logicId}, err=${err}`);
+        logger.warn(`数据库设置玩家离线失败: logicId=${logicId}, err=${err}`);
       });
     }
   }
@@ -124,7 +122,7 @@ this.logger.warn(__LOGSITE__, `数据库设置玩家离线失败: logicId=${logi
   async performLogout(logicId: bigint): Promise<void> {
     const player = this.players.get(logicId);
     if (!player) {
-this.logger.warn(__LOGSITE__, `performLogout: player not found for logicId=${logicId}`);
+      logger.warn(`performLogout: player not found for logicId=${logicId}`);
       return;
     }
 
@@ -149,9 +147,9 @@ this.logger.warn(__LOGSITE__, `performLogout: player not found for logicId=${log
         }),
         notifyBody,
       );
-this.logger.info(__LOGSITE__, `NOTIFY_LOGOUT sent: logicId=${logicId}, gatewayNodeId=${gatewayNodeId}`);
+      logger.info(`NOTIFY_LOGOUT sent: logicId=${logicId}, gatewayNodeId=${gatewayNodeId}`);
     } else {
-this.logger.warn(__LOGSITE__, `performLogout: gateway client not found for nodeId=${gatewayNodeId}`);
+      logger.warn(`performLogout: gateway client not found for nodeId=${gatewayNodeId}`);
     }
   }
 
@@ -177,12 +175,12 @@ this.logger.warn(__LOGSITE__, `performLogout: gateway client not found for nodeI
   pushTo(logicId: bigint, msgType: number, payload: Buffer): void {
     const player = this.players.get(logicId);
     if (!player) {
-this.logger.warn(__LOGSITE__, `Cannot push to logicId=${logicId}, player not found`);
+      logger.warn(`Cannot push to logicId=${logicId}, player not found`);
       return;
     }
     const targetGateway = this.gatewayManager.getGatewayClient(player.gatewayNodeId);
     if (!targetGateway) {
-this.logger.warn(__LOGSITE__, `Cannot push to logicId=${logicId}, gateway nodeId=${player.gatewayNodeId} not connected`);
+      logger.warn(`Cannot push to logicId=${logicId}, gateway nodeId=${player.gatewayNodeId} not connected`);
       return;
     }
     targetGateway.sendFrame(
@@ -218,19 +216,19 @@ this.logger.warn(__LOGSITE__, `Cannot push to logicId=${logicId}, gateway nodeId
 
       for (const [logicId, player] of this.players) {
         if (player.lastHeartbeatTime > 0 && (now - player.lastHeartbeatTime) > HEARTBEAT_TIMEOUT_MS) {
-this.logger.warn(__LOGSITE__, `Heartbeat timeout: logicId=${logicId}, lastHeartbeat=${now - player.lastHeartbeatTime}ms ago`);
+          logger.warn(`Heartbeat timeout: logicId=${logicId}, lastHeartbeat=${now - player.lastHeartbeatTime}ms ago`);
           toLogout.push(logicId);
         }
       }
 
       for (const logicId of toLogout) {
         this.performLogout(logicId).catch((err) => {
-this.logger.error(__LOGSITE__, `Failed to logout timed-out player logicId=${logicId}: ${err instanceof Error ? err.message : err}`);
+          logger.error(`Failed to logout timed-out player logicId=${logicId}: ${err instanceof Error ? err.message : err}`);
         });
       }
     }, HEARTBEAT_SCAN_INTERVAL_MS);
 
-this.logger.info(__LOGSITE__, `Heartbeat scan started: interval=${HEARTBEAT_SCAN_INTERVAL_MS}ms, timeout=${HEARTBEAT_TIMEOUT_MS}ms`);
+    logger.info(`Heartbeat scan started: interval=${HEARTBEAT_SCAN_INTERVAL_MS}ms, timeout=${HEARTBEAT_TIMEOUT_MS}ms`);
   }
 
   /** Stop heartbeat scan timer. */
@@ -238,7 +236,7 @@ this.logger.info(__LOGSITE__, `Heartbeat scan started: interval=${HEARTBEAT_SCAN
     if (this.heartbeatScanTimer) {
       clearInterval(this.heartbeatScanTimer);
       this.heartbeatScanTimer = undefined;
-this.logger.info(__LOGSITE__, 'Heartbeat scan stopped');
+      logger.info('Heartbeat scan stopped');
     }
   }
 

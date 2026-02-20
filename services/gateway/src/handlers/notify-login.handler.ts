@@ -15,10 +15,10 @@ export function notifyLoginHandler(header: Header, payload: Buffer, _ctx: Handle
 
   const session = clientConnection.getSession(logicId);
   if (!session) {
-logger.warn(__LOGSITE__, `NOTIFY_LOGIN_SUCCESS: session not found for logicId=${logicId}`);
+    logger.warn(`NOTIFY_LOGIN_SUCCESS: session not found for logicId=${logicId}`);
     return;
   }
 
   clientConnection.updateSessionState(logicId, SessionState.LoggedIn, uid);
-logger.info(__LOGSITE__, `NOTIFY_LOGIN_SUCCESS: logicId=${logicId}, uid=${uid}, state -> LoggedIn`);
+  logger.info(`NOTIFY_LOGIN_SUCCESS: logicId=${logicId}, uid=${uid}, state -> LoggedIn`);
 }

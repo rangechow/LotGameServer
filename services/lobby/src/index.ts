@@ -45,9 +45,9 @@ const logger = createLogger('lobby', config.lobby.logLevel);
 
 // --- 预加载游戏配置表 ---
 preloadAll().then(() => {
-  logger.info(__LOGSITE__, '游戏配置表预加载完成');
+  logger.info('游戏配置表预加载完成');
 }).catch((err) => {
-  logger.error(__LOGSITE__, `游戏配置表预加载失败: ${err.message}`);
+  logger.error(`游戏配置表预加载失败: ${err.message}`);
 });
 
 // --- Internal Node Manager (connections to other backend services) ---
@@ -61,7 +61,7 @@ const internalNodeManager = new InternalNodeManager(
 let database: Database | undefined;
 if (config.db) {
   database = createDatabase(config.db);
-  logger.info(__LOGSITE__, `数据库连接已初始化: ${config.db.host}:${config.db.port}/${config.db.database}`);
+  logger.info(`数据库连接已初始化: ${config.db.host}:${config.db.port}/${config.db.database}`);
 }
 
 // --- Initialize service context (database early, clientManager late) ---
@@ -79,7 +79,7 @@ const clientCmds = extractClientCmds(handlers);
 const gatewayManager = new GatewayManager(config.lobby, logger, clientCmds);
 gatewayManager.createClients();
 
-const clientManager = new ClientManager({ nodeId: config.lobby.nodeId }, logger, gatewayManager, database);
+const clientManager = new ClientManager({ nodeId: config.lobby.nodeId }, gatewayManager, database);
 // Late-bind clientManager into service context (resolves circular dependency)
 setClientManager(clientManager);
 
@@ -89,12 +89,12 @@ for (const client of gatewayManager.getClients()) {
   // Note: CLIENT_CONNECTED only logs. Player creation and DB persistence
   // are handled by loginHandler. The legacy addClient() path is not used.
   client.register(MsgType.CLIENT_CONNECTED, async (header) => {
-logger.info(__LOGSITE__, `Client online: logicId=${header.logicId}`);
+    logger.info(`Client online: logicId=${header.logicId}`);
   });
 
   client.register(MsgType.CLIENT_DISCONNECTED, (header) => {
     clientManager.removeClient(header.logicId);
-logger.info(__LOGSITE__, `Client offline: logicId=${header.logicId} (total: ${clientManager.onlineCount})`);
+    logger.info(`Client offline: logicId=${header.logicId} (total: ${clientManager.onlineCount})`);
   });
 
   // Business message handlers
@@ -123,10 +123,10 @@ if (config.perfsvr) {
     perfSvrPort: config.perfsvr.udpPort,
     intervalMs: 10000,
   });
-logger.info(__LOGSITE__, `UDP perf reporter enabled -> 127.0.0.1:${config.perfsvr.udpPort}`);
+  logger.info(`UDP perf reporter enabled -> 127.0.0.1:${config.perfsvr.udpPort}`);
 }
 
-logger.info(__LOGSITE__, 'Lobby service starting...');
+logger.info('Lobby service starting...');
 
 // --- Lifecycle ---
 const lifecycle = new Lifecycle({ logger });
@@ -146,7 +146,7 @@ lifecycle.onShutdown('gateway-clients', () => {
 if (database) {
   lifecycle.onShutdown('database', async () => {
     await database!.close();
-    logger.info(__LOGSITE__, '数据库连接已关闭');
+    logger.info('数据库连接已关闭');
   });
 }
 lifecycle.install();

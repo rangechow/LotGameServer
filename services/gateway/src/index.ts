@@ -9,7 +9,7 @@ import { NetworkServerModule, WebSocketServerTransport, EventEmitter } from '@ra
 import { ClientConnection } from './systems/client-connection';
 import { UplinkRouter } from './systems/uplink-router';
 import { DownlinkRouter } from './systems/downlink-router';
-import { initContext } from './systems/service-context';
+import { initContext, initLoggerContext } from './systems/service-context';
 import { createAllHandlers } from './handlers';
 import { setupConnectionLifecycle } from './handlers/service-register.handler';
 
@@ -32,6 +32,7 @@ const configSchema = z.object({
 const config = loadConfig(configSchema);
 initLogger({ udpPort: config.logsvr.udpPort });
 const logger = createLogger('gateway', config.gateway.logLevel);
+initLoggerContext(logger);
 
 const GATEWAY_NODE_ID = config.gateway.nodeId;
 
@@ -74,14 +75,12 @@ initializeProtocolRegistry();
 
 const clientConnection = new ClientConnection(
   { nodeId: GATEWAY_NODE_ID },
-  logger,
   internalServer,
   registry,
 );
 
 const uplinkRouter = new UplinkRouter(
   { nodeId: GATEWAY_NODE_ID },
-  logger,
   clientConnection,
   registry,
   internalServer,
@@ -90,7 +89,6 @@ const uplinkRouter = new UplinkRouter(
 
 const downlinkRouter = new DownlinkRouter(
   { nodeId: GATEWAY_NODE_ID },
-  logger,
   clientConnection,
   internalServer,
   transport,
@@ -102,7 +100,6 @@ const downlinkRouter = new DownlinkRouter(
 // ─────────────────────────────────────────────────────────────────────────────
 
 initContext({
-  logger,
   registry,
   downlinkRouter,
   peerNodeIds,
@@ -121,7 +118,7 @@ uplinkRouter.setupRouting(transport);
 // ─────────────────────────────────────────────────────────────────────────────
 
 networkServer.on('listening', () => {
-logger.info(__LOGSITE__, `WebSocket server listening on port ${config.gateway.wsPort}`);
+  logger.info(`WebSocket server listening on port ${config.gateway.wsPort}`);
 });
 
 networkServer.on('connection', (connectionId: string) => {
@@ -133,7 +130,7 @@ networkServer.on('disconnection', (connectionId: string, _code: number, _reason:
 });
 
 networkServer.on('error', (error: Error) => {
-logger.error(__LOGSITE__, `WebSocket server error: ${error.message}`);
+  logger.error(`WebSocket server error: ${error.message}`);
 });
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -153,7 +150,7 @@ for (const h of handlers) {
 
 internalServer.start();
 networkServer.listen(config.gateway.wsPort);
-logger.info(__LOGSITE__, 'Gateway service starting...');
+logger.info('Gateway service starting...');
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Lifecycle

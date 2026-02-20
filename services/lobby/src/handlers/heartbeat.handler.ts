@@ -12,7 +12,7 @@ export function heartbeatHandler(header: Header, _payload: Buffer, ctx: HandlerC
   const player = clientManager.getClient(logicId);
 
   if (!player) {
-logger.warn(__LOGSITE__, `Heartbeat from unknown logicId=${logicId}, ignoring`);
+    logger.warn(`Heartbeat from unknown logicId=${logicId}, ignoring`);
     return;
   }
 

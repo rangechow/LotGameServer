@@ -12,9 +12,6 @@ rm -rf dist
 echo "[build] Compiling TypeScript..."
 npx tsc
 
-echo "[build] Injecting log site information..."
-npx ts-node --project tsconfig.json scripts/inject-logsite.ts
-
 echo "[build] Copying proto files from game-shared..."
 mkdir -p dist/packages/protocol/proto/apps/netdemo/client-server
 if [ -f "../game-shared/packages/game-protocol/proto/apps/netdemo/client-server/messages.proto" ]; then

@@ -10,15 +10,20 @@ export let peerNodeIds: Map<string, number>;
 export let config: { nodeId: number };
 export let clientConnection: ClientConnection;
 
+/**
+ * Initialize logger first (before creating systems that depend on it).
+ */
+export function initLoggerContext(loggerInstance: Logger): void {
+  logger = loggerInstance;
+}
+
 export function initContext(deps: {
-  logger: Logger;
   registry: ServiceRegistry;
   downlinkRouter: DownlinkRouter;
   peerNodeIds: Map<string, number>;
   config: { nodeId: number };
   clientConnection: ClientConnection;
 }): void {
-  logger = deps.logger;
   registry = deps.registry;
   downlinkRouter = deps.downlinkRouter;
   peerNodeIds = deps.peerNodeIds;

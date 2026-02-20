@@ -63,7 +63,8 @@ export class GatewayManager {
 
       // Auto-register on connect (also handles reconnect)
       client.onConnect(() => {
-this.logger.info(__LOGSITE__, `Connected to Gateway ${gw.host}:${gw.port}, sending registration`);
+        const logger = this.logger;
+        logger.info(`Connected to Gateway ${gw.host}:${gw.port}, sending registration`);
         const regMessage = create(ServiceRegisterRequestSchema, {
           serviceType: this.config.serviceType,
           serviceId: this.config.serviceId,
@@ -80,12 +81,13 @@ this.logger.info(__LOGSITE__, `Connected to Gateway ${gw.host}:${gw.port}, sendi
 
       // Clean up gateway mapping on disconnect
       client.onDisconnect(() => {
-this.logger.warn(__LOGSITE__, `Disconnected from Gateway ${gw.host}:${gw.port}`);
+        const logger = this.logger;
+        logger.warn(`Disconnected from Gateway ${gw.host}:${gw.port}`);
         // Remove this client from gatewayNodeMap (find by value)
         for (const [nodeId, c] of this.gatewayNodeMap) {
           if (c === client) {
             this.gatewayNodeMap.delete(nodeId);
-this.logger.info(__LOGSITE__, `Removed Gateway nodeId=${nodeId} from connection map`);
+            logger.info(`Removed Gateway nodeId=${nodeId} from connection map`);
             break;
           }
         }
@@ -102,13 +104,14 @@ this.logger.info(__LOGSITE__, `Removed Gateway nodeId=${nodeId} from connection 
   registerSystemHandlers(): void {
     for (const client of this.gatewayClients) {
       client.register(MsgType.SERVICE_REGISTER_RESP, (header, payload) => {
+        const logger = this.logger;
         const resp = fromBinary(ServiceRegisterResponseSchema, payload);
         if (resp.code === 0) {
           const gatewayNodeId = header.srcId;
           this.gatewayNodeMap.set(gatewayNodeId, client);
-this.logger.info(__LOGSITE__, `Registered with Gateway nodeId=${gatewayNodeId}`);
+          logger.info(`Registered with Gateway nodeId=${gatewayNodeId}`);
         } else {
-this.logger.error(__LOGSITE__, `Registration failed: code=${resp.code}, message=${resp.message}`);
+          logger.error(`Registration failed: code=${resp.code}, message=${resp.message}`);
           client.disconnect(); // Will auto-reconnect and retry
         }
       });

@@ -18,14 +18,13 @@ const pendingTimers = new Map<string, ReturnType<typeof setTimeout>>();
 export function serviceRegisterHandler(header: Header, payload: Buffer, ctx: HandlerContext): void {
   const peerId = ctx.peerId;
   if (!peerId) {
-logger.error(__LOGSITE__, 'SERVICE_REGISTER_REQ handler: peerId is missing from context');
+    logger.error('SERVICE_REGISTER_REQ handler: peerId is missing from context');
     return;
   }
 
   const request = fromBinary(ServiceRegisterRequestSchema, payload);
 
-logger.info(
-    __LOGSITE__,
+  logger.info(
     `Registration request from peer ${peerId}: serviceType=${request.serviceType}, ` +
     `serviceId=${request.serviceId}, cmds=[${request.cmds.map((c: number) => '0x' + c.toString(16)).join(', ')}]`,
   );
@@ -40,7 +39,7 @@ logger.info(
       pendingTimers.delete(peerId);
     }
 
-logger.info(__LOGSITE__, `Service registered: serviceId=${request.serviceId}, serviceType=${request.serviceType}`);
+    logger.info(`Service registered: serviceId=${request.serviceId}, serviceType=${request.serviceType}`);
 
     // Track the backend service's nodeId (from header.srcId) for uplink routing
     peerNodeIds.set(peerId, header.srcId);
@@ -49,7 +48,7 @@ logger.info(__LOGSITE__, `Service registered: serviceId=${request.serviceId}, se
     // responses with these msgType values get routed to clients.
     downlinkRouter.registerCmds(request.cmds);
   } else {
-logger.warn(__LOGSITE__, `Registration failed for peer ${peerId}: code=${result.code}, message=${result.message}`);
+    logger.warn(`Registration failed for peer ${peerId}: code=${result.code}, message=${result.message}`);
   }
 
   // Reply with SERVICE_REGISTER_RESP — must set srcId to gateway's own nodeId
@@ -81,7 +80,7 @@ export function setupConnectionLifecycle(internalServer: TcpServer): void {
   // Registration timeout on connect
   internalServer.onConnect((peerId) => {
     const timer = setTimeout(() => {
-logger.warn(__LOGSITE__, `Peer ${peerId} did not register within ${REGISTRATION_TIMEOUT_MS / 1000}s, disconnecting`);
+      logger.warn(`Peer ${peerId} did not register within ${REGISTRATION_TIMEOUT_MS / 1000}s, disconnecting`);
       pendingTimers.delete(peerId);
       internalServer.disconnectPeer(peerId);
     }, REGISTRATION_TIMEOUT_MS);
@@ -97,7 +96,7 @@ logger.warn(__LOGSITE__, `Peer ${peerId} did not register within ${REGISTRATION_
     }
 
     if (registry.isRegistered(peerId)) {
-logger.info(__LOGSITE__, `Backend service peer ${peerId} disconnected, unregistering`);
+      logger.info(`Backend service peer ${peerId} disconnected, unregistering`);
       registry.unregister(peerId);
     }
 

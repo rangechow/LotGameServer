@@ -1,10 +1,10 @@
 import type { Header } from '../../../../packages/protocol/src';
 import { MsgKind } from '../../../../packages/protocol/src';
 import type { TcpServer } from '../../../../packages/network/src';
-import type { Logger } from '../../../../packages/logger/src';
 import type { WebSocketServerTransport } from '@rangechow/network/server';
 import type { GameProtocolCodec } from '@rangechow/game-protocol';
 import type { ClientConnection } from './client-connection';
+import { logger } from './service-context';
 
 /**
  * Handles the downlink path: backend service -> gateway -> client.
@@ -18,7 +18,6 @@ export class DownlinkRouter {
   private readonly downlinkCmds = new Set<number>();
 
   private readonly nodeId: number;
-  private readonly logger: Logger;
   private readonly clientConnection: ClientConnection;
   private readonly internalServer: TcpServer;
   private readonly transport: WebSocketServerTransport;
@@ -26,14 +25,12 @@ export class DownlinkRouter {
 
   constructor(
     config: { nodeId: number },
-    logger: Logger,
     clientConnection: ClientConnection,
     internalServer: TcpServer,
     transport: WebSocketServerTransport,
     codec: GameProtocolCodec,
   ) {
     this.nodeId = config.nodeId;
-    this.logger = logger;
     this.clientConnection = clientConnection;
     this.internalServer = internalServer;
     this.transport = transport;
@@ -67,8 +64,7 @@ export class DownlinkRouter {
   private handleDownlinkMessage(header: Header, payload: Buffer): void {
     // Validate destId matches our nodeId
     if (header.destId !== this.nodeId) {
-this.logger.warn(
-        __LOGSITE__,
+      logger.warn(
         `Downlink destId mismatch: got ${header.destId}, expected ${this.nodeId}. Dropping.`,
       );
       return;
@@ -77,7 +73,7 @@ this.logger.warn(
     // Find client connection by logicId
     const connId = this.clientConnection.getConnectionId(header.logicId);
     if (!connId) {
-this.logger.warn(__LOGSITE__, `Downlink: logicId ${header.logicId} not found, dropping response`);
+      logger.warn(`Downlink: logicId ${header.logicId} not found, dropping response`);
       return;
     }
 

@@ -38,9 +38,9 @@ const logger = createLogger('room', config.room.logLevel);
 
 // --- 预加载游戏配置表 ---
 preloadAll().then(() => {
-  logger.info(__LOGSITE__, '游戏配置表预加载完成');
+  logger.info('游戏配置表预加载完成');
 }).catch((err) => {
-  logger.error(__LOGSITE__, `游戏配置表预加载失败: ${err.message}`);
+  logger.error(`游戏配置表预加载失败: ${err.message}`);
 });
 
 // --- Random Value System ---
@@ -87,10 +87,10 @@ if (config.perfsvr) {
     perfSvrPort: config.perfsvr.udpPort,
     intervalMs: 10000,
   });
-logger.info(__LOGSITE__, `UDP perf reporter enabled -> 127.0.0.1:${config.perfsvr.udpPort}`);
+  logger.info(`UDP perf reporter enabled -> 127.0.0.1:${config.perfsvr.udpPort}`);
 }
 
-logger.info(__LOGSITE__, 'Room service starting...');
+logger.info('Room service starting...');
 
 // --- Lifecycle ---
 const lifecycle = new Lifecycle({ logger });

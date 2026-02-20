@@ -54,7 +54,7 @@ export class InternalNodeManager {
         client.register(msgType, (header: Header, payload: Buffer) => {
           const handled = requester.handleResponse(header, payload);
           if (!handled) {
-logger.warn(__LOGSITE__, `No pending request for response from "${config.nodeType}": msgType=0x${msgType.toString(16)}, msgId=${header.msgId}`);
+            logger.warn(`No pending request for response from "${config.nodeType}": msgType=0x${msgType.toString(16)}, msgId=${header.msgId}`);
           }
         });
       }
@@ -64,8 +64,9 @@ logger.warn(__LOGSITE__, `No pending request for response from "${config.nodeTyp
   }
 
   connectAll(): void {
+    const logger = this.logger;
     for (const [nodeType, node] of this.nodes) {
-this.logger.info(__LOGSITE__, `Connecting to internal node "${nodeType}" at ${node.config.host}:${node.config.port}`);
+      logger.info(`Connecting to internal node "${nodeType}" at ${node.config.host}:${node.config.port}`);
       node.client.connect();
     }
   }

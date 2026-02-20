@@ -12,7 +12,8 @@ function createMockLogger(): LifecycleLogger {
 
 describe('Lifecycle', () => {
   let logger: LifecycleLogger;
-  let exitSpy: ReturnType<typeof vi.spyOn>;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  let exitSpy: any;
 
   beforeEach(() => {
     logger = createMockLogger();

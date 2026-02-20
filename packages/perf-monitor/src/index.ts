@@ -234,7 +234,7 @@ export class PerfMonitor {
         );
       }
 
-logger.info(__LOGSITE__, lines.join('\n'));
+      logger.info(lines.join('\n'));
     }, intervalMs);
 
     // 不阻止进程退出

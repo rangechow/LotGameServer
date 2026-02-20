@@ -28,7 +28,7 @@ export async function loginHandler(header: Header, payload: Buffer, ctx: Handler
   const logicId = header.logicId;
   const gatewayNodeId = header.srcId;
 
-logger.info(__LOGSITE__, `Login request: logicId=${logicId}, uid=${uid}, gatewayNodeId=${gatewayNodeId}`);
+  logger.info(`Login request: logicId=${logicId}, uid=${uid}, gatewayNodeId=${gatewayNodeId}`);
 
   try {
     let player: Player;
@@ -44,22 +44,22 @@ logger.info(__LOGSITE__, `Login request: logicId=${logicId}, uid=${uid}, gateway
           logicId,
           gatewayNodeId,
         }, existingPlayer.version, database);
-logger.info(__LOGSITE__, `Existing player loaded: uid=${uid}, logicId=${logicId}, oldLogicId=${existingPlayer.logicId}`);
+        logger.info(`Existing player loaded: uid=${uid}, logicId=${logicId}, oldLogicId=${existingPlayer.logicId}`);
 
         const saveResult = await player.saveAs(existingPlayer.logicId);
         if (!saveResult.success) {
-logger.warn(__LOGSITE__, `CAS conflict saving player: uid=${uid}, logicId=${logicId}`);
+          logger.warn(`CAS conflict saving player: uid=${uid}, logicId=${logicId}`);
           ctx.replyProto(MsgType.LOGIN_RESP, { ret: -1, serverTime: BigInt(Date.now()) });
           return;
         }
       } else {
         // Create new player
         player = Player.create({ logicId, gatewayNodeId, uid }, undefined, database);
-logger.info(__LOGSITE__, `New player created: uid=${uid}, logicId=${logicId}`);
+        logger.info(`New player created: uid=${uid}, logicId=${logicId}`);
 
         const saveResult = await player.save();
         if (!saveResult.success) {
-logger.warn(__LOGSITE__, `CAS conflict saving player: uid=${uid}, logicId=${logicId}`);
+          logger.warn(`CAS conflict saving player: uid=${uid}, logicId=${logicId}`);
           ctx.replyProto(MsgType.LOGIN_RESP, { ret: -1, serverTime: BigInt(Date.now()) });
           return;
         }
@@ -91,7 +91,7 @@ logger.warn(__LOGSITE__, `CAS conflict saving player: uid=${uid}, logicId=${logi
         notifyBody,
       );
     } else {
-logger.warn(__LOGSITE__, `NOTIFY_LOGIN_SUCCESS: gateway client not found for nodeId=${gatewayNodeId}`);
+      logger.warn(`NOTIFY_LOGIN_SUCCESS: gateway client not found for nodeId=${gatewayNodeId}`);
     }
 
     // Reply LoginResponse to client
@@ -101,9 +101,9 @@ logger.warn(__LOGSITE__, `NOTIFY_LOGIN_SUCCESS: gateway client not found for nod
       player: { uid },
     });
 
-logger.info(__LOGSITE__, `Login success: logicId=${logicId}, uid=${uid}`);
+    logger.info(`Login success: logicId=${logicId}, uid=${uid}`);
   } catch (err) {
-logger.error(__LOGSITE__, `Login failed: logicId=${logicId}, uid=${uid}, error=${err instanceof Error ? err.message : err}`);
+    logger.error(`Login failed: logicId=${logicId}, uid=${uid}, error=${err instanceof Error ? err.message : err}`);
     ctx.replyProto(MsgType.LOGIN_RESP, { ret: -1, serverTime: BigInt(Date.now()) });
   }
 }

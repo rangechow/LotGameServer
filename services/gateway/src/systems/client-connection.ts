@@ -3,8 +3,8 @@ import {
 } from '../../../../packages/protocol/src';
 import type { TcpServer } from '../../../../packages/network/src';
 import type { ServiceRegistry } from '../../../../packages/service-registry/src';
-import type { Logger } from '../../../../packages/logger/src';
 import { SessionState, type ClientSession } from '../models/client-session';
+import { logger } from './service-context';
 
 /**
  * Manages the bidirectional mapping between WebSocket connectionIds (strings
@@ -19,18 +19,15 @@ export class ClientConnection {
   private readonly sessionByLogicId = new Map<bigint, ClientSession>();
 
   private readonly nodeId: number;
-  private readonly logger: Logger;
   private readonly internalServer: TcpServer;
   private readonly registry: ServiceRegistry;
 
   constructor(
     config: { nodeId: number },
-    logger: Logger,
     internalServer: TcpServer,
     registry: ServiceRegistry,
   ) {
     this.nodeId = config.nodeId;
-    this.logger = logger;
     this.internalServer = internalServer;
     this.registry = registry;
   }
@@ -57,7 +54,7 @@ export class ClientConnection {
     };
     this.sessionByLogicId.set(logicId, session);
 
-this.logger.info(__LOGSITE__, `Client connected: connId=${connectionId}, logicId=${logicId}, state=${session.state}`);
+    logger.info(`Client connected: connId=${connectionId}, logicId=${logicId}, state=${session.state}`);
 
     this.routeClientEvent(MsgType.CLIENT_CONNECTED, logicId);
     return logicId;
@@ -87,7 +84,7 @@ this.logger.info(__LOGSITE__, `Client connected: connId=${connectionId}, logicId
         this.sessionByLogicId.delete(logicId);
       }
 
-this.logger.info(__LOGSITE__, `Client disconnected: connId=${connectionId}, logicId=${logicId}`);
+      logger.info(`Client disconnected: connId=${connectionId}, logicId=${logicId}`);
 
       this.routeClientEvent(MsgType.CLIENT_DISCONNECTED, logicId);
     }
@@ -121,7 +118,7 @@ this.logger.info(__LOGSITE__, `Client disconnected: connId=${connectionId}, logi
   updateSessionState(logicId: bigint, state: SessionState, uid?: bigint): void {
     const session = this.sessionByLogicId.get(logicId);
     if (!session) {
-this.logger.warn(__LOGSITE__, `Cannot update session state: logicId=${logicId} not found`);
+      logger.warn(`Cannot update session state: logicId=${logicId} not found`);
       return;
     }
     const oldState = session.state;
@@ -129,7 +126,7 @@ this.logger.warn(__LOGSITE__, `Cannot update session state: logicId=${logicId} n
     if (uid !== undefined) {
       session.uid = uid;
     }
-this.logger.debug(__LOGSITE__, `Session state: logicId=${logicId}, ${oldState} -> ${state}`);
+    logger.debug(`Session state: logicId=${logicId}, ${oldState} -> ${state}`);
   }
 
   // ── Private helpers ──────────────────────────────────────────────────

@@ -36,11 +36,12 @@ export class TcpServer {
   }
 
   sendFrame(peerId: string, header: Header, payload: Buffer): void {
+    const { logger } = this.options;
     const peer = this.peers.get(peerId);
     if (peer && !peer.socket.destroyed) {
       peer.socket.write(encodeFrame(header, payload));
     } else {
-this.options.logger.warn(__LOGSITE__, `Cannot send to peer ${peerId}, not connected`);
+      logger.warn(`Cannot send to peer ${peerId}, not connected`);
     }
   }
 
@@ -65,7 +66,7 @@ this.options.logger.warn(__LOGSITE__, `Cannot send to peer ${peerId}, not connec
 
     this.server = net.createServer((socket) => {
       const peerId = `${socket.remoteAddress}:${socket.remotePort}`;
-logger.info(__LOGSITE__, `Peer connected: ${peerId}`);
+      logger.info(`Peer connected: ${peerId}`);
 
       // Create a sendFrame function bound to this peer's socket
       const peerSendFrame = (frame: Buffer): void => {
@@ -77,11 +78,11 @@ logger.info(__LOGSITE__, `Peer connected: ${peerId}`);
       const decoder = new FrameDecoder(
         (header, payload) => {
           this.dispatch(header, payload, peerSendFrame, peerId).catch((err) => {
-            logger.error(__LOGSITE__, `Dispatch error from ${peerId}: ${err instanceof Error ? err.message : err}`);
+            logger.error(`Dispatch error from ${peerId}: ${err instanceof Error ? err.message : err}`);
           });
         },
         (err) => {
-logger.error(__LOGSITE__, `Frame decode error from ${peerId}: ${err.message}`);
+          logger.error(`Frame decode error from ${peerId}: ${err.message}`);
           socket.destroy();
         },
       );
@@ -97,7 +98,7 @@ logger.error(__LOGSITE__, `Frame decode error from ${peerId}: ${err.message}`);
       });
 
       socket.on('close', () => {
-logger.info(__LOGSITE__, `Peer disconnected: ${peerId}`);
+        logger.info(`Peer disconnected: ${peerId}`);
         this.peers.delete(peerId);
         for (const cb of this.disconnectCallbacks) {
           cb(peerId);
@@ -105,12 +106,12 @@ logger.info(__LOGSITE__, `Peer disconnected: ${peerId}`);
       });
 
       socket.on('error', (err) => {
-logger.error(__LOGSITE__, `Peer ${peerId} socket error: ${err.message}`);
+        logger.error(`Peer ${peerId} socket error: ${err.message}`);
       });
     });
 
     this.server.listen(port, host, () => {
-logger.info(__LOGSITE__, `TcpServer listening on port ${port}`);
+      logger.info(`TcpServer listening on port ${port}`);
     });
   }
 
@@ -126,18 +127,19 @@ logger.info(__LOGSITE__, `TcpServer listening on port ${port}`);
   }
 
   private async dispatch(header: Header, payload: Buffer, sendFrame: (frame: Buffer) => void, peerId: string): Promise<void> {
+    const { logger } = this.options;
     const handle = this.handlers.get(header.msgType);
     if (!handle) {
-this.options.logger.warn(__LOGSITE__, `No handler for msgType 0x${header.msgType.toString(16).padStart(4, '0')}`);
+      logger.warn(`No handler for msgType 0x${header.msgType.toString(16).padStart(4, '0')}`);
       return;
     }
 
-    const ctx = createHandlerContext(header, this.options.logger, sendFrame);
+    const ctx = createHandlerContext(header, logger, sendFrame);
     ctx.peerId = peerId;
     try {
       await handle(header, payload, ctx);
     } catch (err) {
-this.options.logger.error(__LOGSITE__, `Handler error for msgType 0x${header.msgType.toString(16).padStart(4, '0')}: ${err instanceof Error ? err.message : err}`);
+      logger.error(`Handler error for msgType 0x${header.msgType.toString(16).padStart(4, '0')}: ${err instanceof Error ? err.message : err}`);
     }
   }
 }

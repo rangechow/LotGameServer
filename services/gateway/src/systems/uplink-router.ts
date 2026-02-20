@@ -1,10 +1,10 @@
 import { decodeWsFrame, createHeader, MsgType } from '../../../../packages/protocol/src';
 import type { TcpServer } from '../../../../packages/network/src';
 import type { ServiceRegistry } from '../../../../packages/service-registry/src';
-import type { Logger } from '../../../../packages/logger/src';
 import type { WebSocketServerTransport } from '@rangechow/network/server';
 import type { ClientConnection } from './client-connection';
 import { SessionState } from '../models/client-session';
+import { logger } from './service-context';
 
 /** Ordered state values for comparison (higher = more permissive) */
 const STATE_ORDER: Record<SessionState, number> = {
@@ -25,7 +25,6 @@ const STATE_ORDER: Record<SessionState, number> = {
  */
 export class UplinkRouter {
   private readonly nodeId: number;
-  private readonly logger: Logger;
   private readonly clientConnection: ClientConnection;
   private readonly registry: ServiceRegistry;
   private readonly internalServer: TcpServer;
@@ -33,14 +32,12 @@ export class UplinkRouter {
 
   constructor(
     config: { nodeId: number },
-    logger: Logger,
     clientConnection: ClientConnection,
     registry: ServiceRegistry,
     internalServer: TcpServer,
     peerNodeIds: Map<string, number>,
   ) {
     this.nodeId = config.nodeId;
-    this.logger = logger;
     this.clientConnection = clientConnection;
     this.registry = registry;
     this.internalServer = internalServer;
@@ -61,13 +58,13 @@ export class UplinkRouter {
 
   private handleUplinkMessage(connectionId: string, rawData: string | ArrayBuffer): void {
     if (typeof rawData === 'string') {
-this.logger.warn(__LOGSITE__, `Received string message from client ${connectionId}, ignoring`);
+      logger.warn(`Received string message from client ${connectionId}, ignoring`);
       return;
     }
 
     const logicId = this.clientConnection.getLogicId(connectionId);
     if (logicId === undefined) {
-this.logger.warn(__LOGSITE__, `Unknown connectionId=${connectionId}, dropping uplink message`);
+      logger.warn(`Unknown connectionId=${connectionId}, dropping uplink message`);
       return;
     }
 
@@ -81,27 +78,27 @@ this.logger.warn(__LOGSITE__, `Unknown connectionId=${connectionId}, dropping up
       msgId = wsFrame.msgId;
       wsBody = wsFrame.body;
     } catch (err) {
-this.logger.error(__LOGSITE__, `Failed to decode WS frame from ${connectionId}: ${err instanceof Error ? err.message : err}`);
+      logger.error(`Failed to decode WS frame from ${connectionId}: ${err instanceof Error ? err.message : err}`);
       return;
     }
 
     // --- Session state check ---
     const session = this.clientConnection.getSession(logicId);
     if (!session) {
-this.logger.warn(__LOGSITE__, `Uplink: no session for logicId=${logicId}, dropping cmd 0x${msgCmd.toString(16)}`);
+      logger.warn(`Uplink: no session for logicId=${logicId}, dropping cmd 0x${msgCmd.toString(16)}`);
       return;
     }
 
     if (msgCmd === MsgType.LOGIN_REQ) {
       // LOGIN_REQ requires state >= Authenticated
       if (STATE_ORDER[session.state] < STATE_ORDER[SessionState.Authenticated]) {
-this.logger.warn(__LOGSITE__, `Uplink: LOGIN_REQ rejected, logicId=${logicId} state=${session.state} (need >= Authenticated)`);
+        logger.warn(`Uplink: LOGIN_REQ rejected, logicId=${logicId} state=${session.state} (need >= Authenticated)`);
         return;
       }
     } else {
       // All other business messages require state >= LoggedIn
       if (STATE_ORDER[session.state] < STATE_ORDER[SessionState.LoggedIn]) {
-this.logger.warn(__LOGSITE__, `Uplink: cmd 0x${msgCmd.toString(16)} rejected, logicId=${logicId} state=${session.state} (need >= LoggedIn)`);
+        logger.warn(`Uplink: cmd 0x${msgCmd.toString(16)} rejected, logicId=${logicId} state=${session.state} (need >= LoggedIn)`);
         return;
       }
     }
@@ -109,21 +106,21 @@ this.logger.warn(__LOGSITE__, `Uplink: cmd 0x${msgCmd.toString(16)} rejected, lo
     // Look up which service type handles this cmd
     const serviceType = this.registry.getServiceType(msgCmd);
     if (!serviceType) {
-this.logger.warn(__LOGSITE__, `Uplink: cmd 0x${msgCmd.toString(16)} has no registered service type, dropping`);
+      logger.warn(`Uplink: cmd 0x${msgCmd.toString(16)} has no registered service type, dropping`);
       return;
     }
 
     // Get the consistent hash ring for this service type
     const pool = this.registry.getServicePool(serviceType);
     if (!pool || pool.size === 0) {
-this.logger.error(__LOGSITE__, `Uplink: serviceType '${serviceType}' has no online instances, dropping cmd 0x${msgCmd.toString(16)}`);
+      logger.error(`Uplink: serviceType '${serviceType}' has no online instances, dropping cmd 0x${msgCmd.toString(16)}`);
       return;
     }
 
     // Pick a backend instance using consistent hashing on logicId
     const peerId = pool.getNode(logicId.toString());
     if (!peerId) {
-this.logger.error(__LOGSITE__, `Uplink: consistent hash returned no node for serviceType '${serviceType}', dropping`);
+      logger.error(`Uplink: consistent hash returned no node for serviceType '${serviceType}', dropping`);
       return;
     }
 
@@ -144,8 +141,7 @@ this.logger.error(__LOGSITE__, `Uplink: consistent hash returned no node for ser
 
     this.internalServer.sendFrame(peerId, internalHeader, bodyBuf);
 
-this.logger.debug(
-      __LOGSITE__,
+    logger.debug(
       `Uplink: connId=${connectionId}, logicId=${logicId}, cmd=0x${msgCmd.toString(16)} -> ${serviceType}@${peerId}`,
     );
   }

@@ -1,7 +1,7 @@
 export interface LifecycleLogger {
-  info(callsite: string, msg: string): void;
-  warn(callsite: string, msg: string): void;
-  error(callsite: string, msg: string): void;
+  info(msg: string): void;
+  warn(msg: string): void;
+  error(msg: string): void;
 }
 
 export interface LifecycleOptions {
@@ -30,12 +30,13 @@ export class Lifecycle {
   }
 
   install(): void {
+    const logger = this.logger;
     const onSignal = (signal: string) => {
       if (this.shuttingDown) {
-this.logger.warn(__LOGSITE__, `Received ${signal} during shutdown, forcing exit`);
+        logger.warn(`Received ${signal} during shutdown, forcing exit`);
         process.exit(1);
       }
-this.logger.info(__LOGSITE__, `Received ${signal}, starting graceful shutdown...`);
+      logger.info(`Received ${signal}, starting graceful shutdown...`);
       this.shutdown(0);
     };
 
@@ -43,7 +44,7 @@ this.logger.info(__LOGSITE__, `Received ${signal}, starting graceful shutdown...
     process.on('SIGINT', () => onSignal('SIGINT'));
 
     process.on('uncaughtException', (err) => {
-this.logger.error(__LOGSITE__, `Uncaught exception: ${err.message}\n${err.stack ?? ''}`);
+      logger.error(`Uncaught exception: ${err.message}\n${err.stack ?? ''}`);
       if (this.shuttingDown) {
         process.exit(1);
       }
@@ -52,7 +53,7 @@ this.logger.error(__LOGSITE__, `Uncaught exception: ${err.message}\n${err.stack 
 
     process.on('unhandledRejection', (reason) => {
       const msg = reason instanceof Error ? `${reason.message}\n${reason.stack ?? ''}` : String(reason);
-this.logger.error(__LOGSITE__, `Unhandled rejection: ${msg}`);
+      logger.error(`Unhandled rejection: ${msg}`);
       if (this.shuttingDown) {
         process.exit(1);
       }
@@ -66,8 +67,9 @@ this.logger.error(__LOGSITE__, `Unhandled rejection: ${msg}`);
     }
     this.shuttingDown = true;
 
+    const logger = this.logger;
     const timer = setTimeout(() => {
-this.logger.warn(__LOGSITE__, `Shutdown timed out after ${this.timeoutMs}ms, forcing exit`);
+      logger.warn(`Shutdown timed out after ${this.timeoutMs}ms, forcing exit`);
       process.exit(1);
     }, this.timeoutMs);
     timer.unref();
@@ -76,20 +78,21 @@ this.logger.warn(__LOGSITE__, `Shutdown timed out after ${this.timeoutMs}ms, for
   }
 
   private async runHooks(exitCode: number): Promise<void> {
+    const logger = this.logger;
     const reversed = [...this.hooks].reverse();
-this.logger.info(__LOGSITE__, `Running ${reversed.length} shutdown hooks...`);
+    logger.info(`Running ${reversed.length} shutdown hooks...`);
 
     for (const hook of reversed) {
       try {
-this.logger.info(__LOGSITE__, `Shutdown hook: ${hook.name}`);
+        logger.info(`Shutdown hook: ${hook.name}`);
         await hook.fn();
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
-this.logger.error(__LOGSITE__, `Shutdown hook '${hook.name}' failed: ${msg}`);
+        logger.error(`Shutdown hook '${hook.name}' failed: ${msg}`);
       }
     }
 
-this.logger.info(__LOGSITE__, 'Shutdown complete');
+    logger.info('Shutdown complete');
     process.exit(exitCode);
   }
 }

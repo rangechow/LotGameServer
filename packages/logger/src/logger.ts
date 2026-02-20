@@ -1,15 +1,18 @@
 import * as dgram from 'dgram';
-import { getTraceContext } from './trace';
+import { getTraceContext, getCallsite } from './trace';
 import { LogLevel, LOG_LEVELS } from './levels';
 
 export { LogLevel } from './levels';
 
 let globalUdpPort = 9200;
 let globalUdpHost = '127.0.0.1';
+let globalEnableCallsite = true;
 
 export interface LoggerConfig {
   udpPort: number;
   udpHost?: string;
+  /** 是否启用调用位置自动获取，默认 true */
+  enableCallsite?: boolean;
 }
 
 export function initLogger(config: LoggerConfig): void {
@@ -17,13 +20,10 @@ export function initLogger(config: LoggerConfig): void {
   if (config.udpHost) {
     globalUdpHost = config.udpHost;
   }
+  if (config.enableCallsite !== undefined) {
+    globalEnableCallsite = config.enableCallsite;
+  }
 }
-
-/**
- * 位置注入标记 - 编译时会被 build 脚本替换为实际的文件名和行号
- * 格式: __LOGSITE__ 会被替换为 "filename:line"
- */
-declare const __LOGSITE__: string;
 
 /** 批量发送配置 */
 const BATCH_SIZE = 100;       // 达到 100 条触发发送
@@ -37,6 +37,7 @@ export class Logger {
   private level: LogLevel;
   private udpPort: number;
   private udpHost: string;
+  private enableCallsite: boolean;
   private socket: dgram.Socket;
 
   /** 复用的写入缓冲区 */
@@ -53,6 +54,7 @@ export class Logger {
     this.level = level;
     this.udpPort = udpPort ?? globalUdpPort;
     this.udpHost = udpHost ?? globalUdpHost;
+    this.enableCallsite = globalEnableCallsite;
     this.socket = dgram.createSocket('udp4');
     this.socket.unref();
 
@@ -71,39 +73,60 @@ export class Logger {
 
   /**
    * 记录 debug 级别日志
-   * @param callsite 调用位置（由编译器自动注入，开发时传 __LOGSITE__）
+   * @param msgOrCallsite 消息内容，或旧的调用位置参数（向后兼容）
+   * @param msg 可选的消息内容（向后兼容时使用）
    */
-  debug(callsite: string, msg: string): void {
-    this.log('debug', callsite, msg);
+  debug(msgOrCallsite: string, msg?: string): void {
+    this.log('debug', msgOrCallsite, msg);
   }
 
   /**
    * 记录 info 级别日志
-   * @param callsite 调用位置（由编译器自动注入，开发时传 __LOGSITE__）
+   * @param msgOrCallsite 消息内容，或旧的调用位置参数（向后兼容）
+   * @param msg 可选的消息内容（向后兼容时使用）
    */
-  info(callsite: string, msg: string): void {
-    this.log('info', callsite, msg);
+  info(msgOrCallsite: string, msg?: string): void {
+    this.log('info', msgOrCallsite, msg);
   }
 
   /**
    * 记录 warn 级别日志
-   * @param callsite 调用位置（由编译器自动注入，开发时传 __LOGSITE__）
+   * @param msgOrCallsite 消息内容，或旧的调用位置参数（向后兼容）
+   * @param msg 可选的消息内容（向后兼容时使用）
    */
-  warn(callsite: string, msg: string): void {
-    this.log('warn', callsite, msg);
+  warn(msgOrCallsite: string, msg?: string): void {
+    this.log('warn', msgOrCallsite, msg);
   }
 
   /**
    * 记录 error 级别日志
-   * @param callsite 调用位置（由编译器自动注入，开发时传 __LOGSITE__）
+   * @param msgOrCallsite 消息内容，或旧的调用位置参数（向后兼容）
+   * @param msg 可选的消息内容（向后兼容时使用）
    */
-  error(callsite: string, msg: string): void {
-    this.log('error', callsite, msg);
+  error(msgOrCallsite: string, msg?: string): void {
+    this.log('error', msgOrCallsite, msg);
   }
 
-  private log(level: LogLevel, callsite: string, msg: string): void {
+  private log(level: LogLevel, msgOrCallsite: string, msg?: string): void {
     if (LOG_LEVELS[level] < LOG_LEVELS[this.level]) {
       return;
+    }
+
+    // 兼容两种调用方式：
+    // 新方式：logger.debug("message")
+    // 旧方式：logger.debug("file:line", "message")
+    let callsite: string;
+    let message: string;
+    
+    if (msg === undefined) {
+      // 新方式：只有一个参数，作为消息
+      message = msgOrCallsite;
+      // 根据配置决定是否获取调用位置
+      callsite = this.enableCallsite ? getCallsite(3) : '-';
+    } else {
+      // 旧方式：两个参数，第一个是 callsite，第二个是消息
+      callsite = msgOrCallsite;
+      message = msg;
     }
 
     const now = new Date().toISOString();
@@ -111,7 +134,7 @@ export class Logger {
     const { traceId, spanId } = getTraceContext();
     const levelStr = level.toUpperCase();
 
-    const line = `${now}|${levelStr}|${this.processName}|${pid}|${callsite}|${traceId}|${spanId}|${msg}`;
+    const line = `${now}|${levelStr}|${this.processName}|${pid}|${callsite}|${traceId}|${spanId}|${message}`;
 
     // 计算写入所需字节数（行内容 + 换行符）
     const lineByteLen = Buffer.byteLength(line, 'utf-8');

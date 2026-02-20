@@ -18,7 +18,7 @@ export function notifyLogoutHandler(header: Header, payload: Buffer, _ctx: Handl
 
   const session = clientConnection.getSession(logicId);
   if (!session) {
-logger.warn(__LOGSITE__, `NOTIFY_LOGOUT: session not found for logicId=${logicId}`);
+    logger.warn(`NOTIFY_LOGOUT: session not found for logicId=${logicId}`);
     return;
   }
 
@@ -28,7 +28,7 @@ logger.warn(__LOGSITE__, `NOTIFY_LOGOUT: session not found for logicId=${logicId
   session.disconnectTimer = setTimeout(() => {
     const currentSession = clientConnection.getSession(logicId);
     if (currentSession && currentSession.state === SessionState.Disconnecting) {
-logger.info(__LOGSITE__, `NOTIFY_LOGOUT: disconnect timer expired for logicId=${logicId}, cleaning up`);
+      logger.info(`NOTIFY_LOGOUT: disconnect timer expired for logicId=${logicId}, cleaning up`);
       // The actual cleanup (removing mappings, sending CLIENT_DISCONNECTED) is handled
       // by handleDisconnection when the WebSocket closes, or we can force it here.
       // For now, just update state.
@@ -36,5 +36,5 @@ logger.info(__LOGSITE__, `NOTIFY_LOGOUT: disconnect timer expired for logicId=${
     }
   }, DISCONNECT_DELAY_MS);
 
-logger.info(__LOGSITE__, `NOTIFY_LOGOUT: logicId=${logicId}, state -> Disconnecting, disconnect timer started (${DISCONNECT_DELAY_MS}ms)`);
+  logger.info(`NOTIFY_LOGOUT: logicId=${logicId}, state -> Disconnecting, disconnect timer started (${DISCONNECT_DELAY_MS}ms)`);
 }
